@@ -81,6 +81,9 @@
 
   .foot { flex: none; display: flex; justify-content: space-between; align-items: center; padding-top: 8px; font-size: 10px; color: #555; letter-spacing: .03em; }
   .install { background: none; border: 1px solid var(--ink); color: var(--ink); font-size: 10px; font-weight: 700; padding: 3px 8px; cursor: pointer; }
+  .pin { font-size: 10px; font-weight: 700; letter-spacing: .04em; border: 1px solid #444; padding: 2px 6px; }
+  .pin:hover { border-color: var(--ink); }
+  body.pinned::before { content: '화면 위에 떠 있어요 · 이 창은 최소화해도 돼요'; display: block; padding: 24px 16px; font-size: 12px; color: var(--gray); }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -90,7 +93,7 @@
   <div class="head">
     <div class="month" id="month"></div>
     <div class="side">
-      <div class="yr"><span id="year"></span><button class="open" id="openSite" title="사이트 열기 (더블클릭으로도 열려요)" aria-label="사이트 열기">↗</button></div>
+      <div class="yr"><span id="year"></span><button class="open pin hidden" id="pinBtn" title="항상 맨 위에 띄우기">띄우기</button><button class="open" id="openSite" title="사이트 열기 (더블클릭으로도 열려요)" aria-label="사이트 열기">↗</button></div>
       <div class="nav"><button id="prev" aria-label="이전 달">←</button><button id="reset" class="hidden">reset</button><button id="next" aria-label="다음 달">→</button></div>
     </div>
   </div>
@@ -105,7 +108,8 @@
 </div>
 
 <script>
-  const $ = id => document.getElementById(id);
+  let rootDoc = document; // 화면 위에 띄웠을 때는 떠 있는 창의 문서를 가리켜요
+  const $ = id => rootDoc.getElementById(id);
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const WD = ['S','M','T','W','T','F','S'];
   const KWD = ['일','월','화','수','목','금','토'];
@@ -243,20 +247,20 @@
       ${items.map(x => `<div class="item ${x.done ? 'done' : ''}"><label><input type="checkbox" data-check="${key}" data-id="${x.id}" ${x.done ? 'checked' : ''}><span title="${esc(x.text)}">${esc(x.text)}</span></label><button class="x" data-del="${key}" data-id="${x.id}" aria-label="삭제">×</button></div>`).join('')}
       <div class="add"><input type="text" data-add="${key}" placeholder="추가"><button data-addbtn="${key}" aria-label="추가">+</button></div></div>`;
     $('tBody').innerHTML = slot('am', 'AM · 오전', am) + slot('pm', 'PM · 오후', pm);
-    if (focusKey) { const i = document.querySelector(`[data-add="${focusKey}"]`); if (i) i.focus(); }
+    if (focusKey) { const i = rootDoc.querySelector(`[data-add="${focusKey}"]`); if (i) i.focus(); }
   }
   function render() { TODAY = seoulToday(); renderCal(); renderTodo(); }
   // 날짜를 누를 때는 달력을 다시 그리지 않고 표시만 바꿔요 (더블클릭이 끊기지 않게)
   function selectDay(date) {
     sel = date;
-    document.querySelectorAll('.cell[data-date]').forEach(el => el.classList.toggle('sel', el.dataset.date === sel && sel !== TODAY));
+    rootDoc.querySelectorAll('.cell[data-date]').forEach(el => el.classList.toggle('sel', el.dataset.date === sel && sel !== TODAY));
     const t = parse(TODAY);
     $('reset').classList.toggle('hidden', view.y === t.y && view.m === t.m && sel === TODAY);
     renderTodo();
   }
 
   async function addTodo(key) {
-    const inp = document.querySelector(`[data-add="${key}"]`), text = inp && inp.value.trim();
+    const inp = rootDoc.querySelector(`[data-add="${key}"]`), text = inp && inp.value.trim();
     if (!text) return;
     await mutate(d => { const r = d.days[sel] || (d.days[sel] = { am: [], pm: [], diary: '', mood: 0 }); (r[key] = r[key] || []).push({ id: uid(), text, done: false }); });
     renderTodo(key);
@@ -272,28 +276,54 @@
   $('next').onclick = () => { view.m++; if (view.m > 11) { view.m = 0; view.y++; } renderCal(); };
   $('reset').onclick = () => { const t = parse(TODAY); view = { y: t.y, m: t.m }; sel = TODAY; render(); };
 
-  document.addEventListener('click', e => {
+  function bindEvents(doc) {
+  doc.addEventListener('click', e => {
     const t = e.target, c = t.closest('.cell[data-date]');
     if (c) { selectDay(c.dataset.date); return; }
     if (t.id === 'backToday') { sel = TODAY; const p = parse(TODAY); view = { y: p.y, m: p.m }; return render(); }
     if (t.dataset.addbtn) return addTodo(t.dataset.addbtn);
     if (t.dataset.del) { const k = t.dataset.del, id = t.dataset.id; return mutate(d => { const r = d.days[sel]; if (r) r[k] = (r[k] || []).filter(x => x.id !== id); }); }
   });
-  document.addEventListener('change', e => {
+  doc.addEventListener('change', e => {
     const k = e.target.dataset.check; if (!k) return;
     const id = e.target.dataset.id, v = e.target.checked;
     mutate(d => { const it = ((d.days[sel] || {})[k] || []).find(x => x.id === id); if (it) it.done = v; });
   });
-  document.addEventListener('keydown', e => {
+  doc.addEventListener('keydown', e => {
     const k = e.target.dataset && e.target.dataset.add;
     if (k && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); addTodo(k); }
   });
   // 더블클릭하면 사이트로 (날짜를 더블클릭하면 그 날짜 창까지 열어요)
-  document.addEventListener('dblclick', e => {
-    if (e.target.closest('input, label, .add, .x, .nav, .open, .back, .install')) return;
+  doc.addEventListener('dblclick', e => {
+    if (e.target.closest('input, label, .add, .x, .nav, .open, .back, .install, .pin')) return;
     const c = e.target.closest('.cell[data-date]');
     openSite(c ? c.dataset.date : null);
   });
+  }
+  bindEvents(document);
+
+  // ---------- 화면 위에 띄우기 (항상 맨 위 작은 창) ----------
+  const canPin = 'documentPictureInPicture' in window;
+  let pipWin = null;
+  async function pinWidget() {
+    if (pipWin) { pipWin.close(); return; }
+    try {
+      pipWin = await documentPictureInPicture.requestWindow({ width: 340, height: 600 });
+    } catch (e) { pipWin = null; return; }
+    const d = pipWin.document;
+    document.querySelectorAll('style, link[rel="stylesheet"], link[rel="preconnect"]').forEach(n => d.head.appendChild(n.cloneNode(true)));
+    d.body.appendChild($('wrap'));
+    rootDoc = d; bindEvents(d);
+    document.body.classList.add('pinned'); $('pinBtn').textContent = '내리기';
+    pipWin.addEventListener('pagehide', () => {
+      const w = d.getElementById('wrap');
+      rootDoc = document; if (w) document.body.appendChild(w);
+      pipWin = null; document.body.classList.remove('pinned');
+      const b = $('pinBtn'); if (b) b.textContent = '띄우기';
+      render();
+    });
+    render();
+  }
 
   // ---------- 위젯 창 크기 · 설치 ----------
   const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches;
@@ -307,6 +337,7 @@
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   setInterval(() => { if (seoulToday() !== TODAY) { if (sel === TODAY) sel = seoulToday(); render(); } }, 60000);
+  if (canPin) { $('pinBtn').classList.remove('hidden'); $('pinBtn').onclick = pinWidget; }
   render(); load();
 </script>
 </body>
