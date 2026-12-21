@@ -399,6 +399,61 @@
     .pl-grid .pl-col + .pl-col { margin-top: 30px; }
     .pl-strip button { font-size: 9px; letter-spacing: 0; }
   }
+  /* 달력 외 탭: 반 화면 · 1/4 화면에 맞춘 촘촘한 크기 */
+  body.light .page-title { font-size: clamp(28px, 4vw, 42px); margin: 18px 0 12px; }
+  body.light .toolbar { margin-bottom: 10px; }
+  body.light .btn { padding: 6px 12px; font-size: 12px; }
+  body.light .btn.sm { padding: 3px 8px; font-size: 11px; }
+  body.light .chip { padding: 4px 10px; font-size: 11px; }
+  body.light .stats { margin-bottom: 14px; }
+  body.light .stat { padding: 8px 8px 7px 0; }
+  body.light .stat .n { font-size: 22px; }
+  body.light .stat .l { font-size: 10px; margin-top: 2px; }
+  body.light .subhead { margin: 26px 0 8px; }
+  body.light .subhead h2 { font-size: 18px; }
+  body.light .section-label { margin-top: 16px; font-size: 10px; padding-bottom: 5px; }
+  body.light .item { padding: 9px 0; gap: 12px; }
+  body.light .date-box { min-width: 44px; }
+  body.light .date-box .d { font-size: 21px; }
+  body.light .date-box .m { font-size: 10px; margin-top: 2px; }
+  body.light .title { font-size: 13px; }
+  body.light .meta { font-size: 11px; }
+  body.light .memo { font-size: 12px; margin-top: 4px; }
+  body.light .empty { padding: 14px 0; font-size: 12px; }
+  body.light .todo-item { padding: 6px 0; }
+  body.light .todo-item label { font-size: 13px; }
+  body.light .add-row { margin-top: 6px; }
+  body.light input[type=text], body.light input[type=search], body.light select { padding: 6px 8px; font-size: 13px; }
+  body.light .rv-head { margin-bottom: 12px; }
+  body.light .rv-nav { font-size: 15px; gap: 8px; }
+  body.light .rv-nav button { width: 26px; height: 26px; font-size: 12px; }
+  body.light .mini-seg button { padding: 4px 10px; font-size: 11px; }
+  body.light .pl-strip { margin-bottom: 16px; }
+  body.light .pl-strip button { padding: 7px 0 5px; font-size: 10px; gap: 4px; }
+  body.light .pl-title h3 { font-size: clamp(24px, 3.4vw, 36px); }
+  body.light .pl-summary { margin: 6px 0 14px; font-size: 11px; }
+  body.light .pl-grid { gap: 0 32px; }
+  body.light .pl-row { min-height: 32px; }
+  body.light .pl-row input[type=text], body.light .pl-row .tx, body.light .pl-week input[type=text] { font-size: 13px; padding: 7px 0; }
+  body.light .pl-week .wl { padding-top: 8px; font-size: 10px; }
+  body.light .pl-week .wl small { font-size: 10px; }
+  body.light .pl-week .evs { padding-bottom: 6px; font-size: 10px; }
+  body.light .pl-memo { min-height: 64px; font-size: 13px; padding: 7px 0; }
+  body.light .shelf { --slot: 160px; --bar: 15px; }
+  body.light .book .spine-title { font-size: 10px; }
+  body.light .jrow { padding: 11px 0; gap: 12px; }
+  body.light .company { font-size: 14px; }
+  body.light .role { font-size: 12px; }
+  body.light .dday { font-size: 16px; }
+  body.light .jcheck input { width: 20px; height: 20px; }
+  body.light .site { padding: 8px 0; }
+  body.light .site a strong { font-size: 13px; }
+  body.light .files { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  body.light .file .ext { font-size: 20px; }
+  body.light .dropzone { padding: 12px; font-size: 12px; }
+  body.light .heat { gap: 2px; grid-template-columns: 30px repeat(31, 1fr); }
+  body.light .bars12 { height: 90px; }
+  body.light .hover-diary { min-height: 40px; font-size: 13px; padding: 8px 0; }
   .hidden { display: none !important; }
 
   @media (max-width: 600px) {
@@ -1855,6 +1910,23 @@
     if (v === 'plan') renderPlanner(); else renderSchedules();
     slideIn(v === 'plan' ? $('planBody') : $('scheduleList'), 0, 8, 260);
   }
+  // 12개월 바: 커서만 올려도 그 달로 바뀌어요
+  let pmHoverT = null;
+  $('planBody').addEventListener('mouseover', e => {
+    const b = e.target.closest && e.target.closest('[data-pmonth]'); if (!b) return;
+    const to = Number(b.dataset.pmonth); clearTimeout(pmHoverT);
+    if (to === pv.m) return;
+    pmHoverT = setTimeout(() => {
+      if (pv.m === to) return;
+      pv.m = to; renderPlanner();
+      const g = $('planBody').querySelector('.pl-grid'), t = $('planBody').querySelector('.pl-title');
+      if (!REDUCE) [g, t].forEach(el => el && el.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }));
+    }, 60);
+  });
+  $('planBody').addEventListener('mouseout', e => {
+    if (!e.target.closest || !e.target.closest('.pl-strip')) return;
+    if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.pl-strip')) clearTimeout(pmHoverT);
+  });
   $('schSeg').addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if (b && b.dataset.sv !== schView) setSchView(b.dataset.sv); });
   function plMove(dir) {
     pv.m += dir; if (pv.m < 0) { pv.m = 11; pv.y--; } if (pv.m > 11) { pv.m = 0; pv.y++; }
