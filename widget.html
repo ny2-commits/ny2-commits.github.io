@@ -278,9 +278,12 @@
   }
 
   // ---------- 조작 ----------
+  // 이름 붙은 창('record-site')으로 열어요. 위젯이 전에 열어 둔 사이트 창이 있으면 새 창 대신 그 창이 앞으로 와요.
+  // 주소 뒤 #만 바뀌므로 기존 창은 새로고침되지 않고 해당 날짜만 열려요.
   function openSite(date) {
-    const url = date ? `${SITE_URL}#d=${date}` : SITE_URL;
-    window.open(url, '_blank', 'noopener');
+    const url = `${SITE_URL}#${date ? 'd=' + date : 'go'}`;
+    const w = window.open(url, 'record-site');
+    if (w) { try { w.focus(); } catch (e) {} }
   }
   $('openSite').onclick = () => openSite();
   $('prev').onclick = () => { view.m--; if (view.m < 0) { view.m = 11; view.y--; } renderCal(); };

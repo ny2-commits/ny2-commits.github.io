@@ -1875,11 +1875,22 @@
 
   renderAll();
   placeInk(); (document.fonts ? document.fonts.ready : Promise.resolve()).then(placeInk);
+  // 위젯에서 열면 주소 뒤에 #d=날짜 또는 #go 가 붙어요. 이미 열린 창이면 새로고침 없이 여기서 처리해요.
+  window.name = 'record-site';
+  function handleHash() {
+    const h = location.hash; if (!h || h === '#') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const m = h.match(/^#d=(\d{4}-\d{2}-\d{2})$/);
+    if (!m) return;
+    ['bookOverlay', 'jobOverlay'].forEach(id => { if (!$(id).classList.contains('hidden')) hideOverlayNow($(id)); });
+    showTab('calendar');
+    const p = parse(m[1]); view = { y: p.y, m: p.m }; renderCalendar();
+    setTimeout(() => openModal(m[1], null, document.querySelector(`[data-date="${m[1]}"]`)), 120);
+  }
+  window.addEventListener('hashchange', handleHash);
   loadData().then(d => {
     if (d) data = d; renderAll();
-    // 위젯에서 날짜를 더블클릭해 들어오면 그 날짜 창을 바로 열어요 (#d=YYYY-MM-DD)
-    const m = location.hash.match(/^#d=(\d{4}-\d{2}-\d{2})$/);
-    if (m) { const p = parse(m[1]); view = { y: p.y, m: p.m }; renderCalendar(); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => openModal(m[1], null, document.querySelector(`[data-date="${m[1]}"]`)), 120); }
+    handleHash();
   });
 </script>
 </body>
