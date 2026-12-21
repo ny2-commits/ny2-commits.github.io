@@ -600,6 +600,7 @@
   </section>
 
   <footer>
+    <button id="syncBtn" type="button">로그인</button>
     <a href="widget.html" target="_blank" rel="noopener" style="font-size:11px;color:var(--gray);text-decoration:none;letter-spacing:.04em">위젯</a>
     <button id="exportBtn">백업<span id="bkAge"></span></button>
     <label>복원<input type="file" id="importInput" accept=".json" class="hidden"></label>
@@ -694,6 +695,17 @@
   </div>
 </div>
 
+<!-- 동기화 창 -->
+<div class="overlay light hidden" id="syncOverlay">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:380px">
+    <div class="modal-head">
+      <div><div class="m-title">동기화</div><div class="m-sub" id="syncSub"></div></div>
+      <button class="x" data-close="syncOverlay" aria-label="닫기">×</button>
+    </div>
+    <div id="syncBody"></div>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 <div class="overlay light hidden" id="askOverlay" style="z-index:40">
   <div class="ask-box"><p id="askMsg"></p><div class="btns"><button class="btn ghost" id="askNo">취소</button><button class="btn" id="askYes">확인</button></div></div>
@@ -701,6 +713,7 @@
 <div class="lightbox hidden" id="lightbox"><img id="lightboxImg" alt=""></div>
 
 <script src="common.js"></script>
+<script src="sync.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -844,6 +857,16 @@
       try { localStorage.setItem(LS_KEY, JSON.stringify(data)); }
       catch (e2) { toast('저장 공간 부족'); }
     }
+    Sync.markDirty();
+  }
+  // 다른 기기에서 받은 기록을 이 기기에 반영 (다시 올리지 않도록 save()를 거치지 않아요)
+  async function applyRemote(d) {
+    data = normalize(d);
+    try { await tx('kv', 'readwrite', st => st.put(data, 'data')); } catch (e) {}
+    if (syncCh) syncCh.postMessage('changed');
+    renderAll();
+    const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if (!typing) refreshModal();
   }
   const putBlob = (id, b) => tx('files', 'readwrite', s => s.put(b, id));
   const delBlob = id => tx('files', 'readwrite', s => s.delete(id)).catch(() => {});
@@ -2022,7 +2045,7 @@
     if (e.key !== 'Escape') return;
     if (!$('askOverlay').classList.contains('hidden')) return $('askNo').click();
     if (!$('lightbox').classList.contains('hidden')) return $('lightbox').classList.add('hidden');
-    for (const id of ['bookOverlay', 'jobOverlay', 'overlay']) if (!$(id).classList.contains('hidden')) return closeOverlay(id);
+    for (const id of ['syncOverlay', 'bookOverlay', 'jobOverlay', 'overlay']) if (!$(id).classList.contains('hidden')) return closeOverlay(id);
     closePicker();
   });
 
@@ -2075,6 +2098,7 @@
   window.name = 'record-site';
   function handleHash() {
     const h = location.hash; if (!h || h === '#') return;
+    if (/access_token|refresh_token|error_description|error_code/.test(h)) return; // Supabase 로그인 링크에서 돌아온 경우
     history.replaceState(null, '', location.pathname + location.search);
     const m = h.match(/^#d=(\d{4}-\d{2}-\d{2})$/);
     if (!m) return;
@@ -2084,9 +2108,51 @@
     setTimeout(() => openModal(m[1], null, document.querySelector(`[data-date="${m[1]}"]`)), 120);
   }
   window.addEventListener('hashchange', handleHash);
+  // ---------- 동기화 (Supabase) ----------
+  const SYNC_LABEL = { off: '로그인', offline: '오프라인', signedout: '로그인', syncing: '동기화 중', synced: '동기화됨', error: '동기화 오류' };
+  function renderSyncStatus(st) {
+    const b = $('syncBtn'); b.textContent = SYNC_LABEL[st] || '로그인';
+    b.style.color = st === 'error' ? 'var(--red)' : '';
+    if (!$('syncOverlay').classList.contains('hidden')) renderSyncPanel();
+  }
+  function renderSyncPanel() {
+    const u = Sync.user, last = Sync.lastSyncedAt();
+    if (!Sync.ready) {
+      $('syncSub').textContent = '';
+      $('syncBody').innerHTML = `<p class="memo" style="margin:0">동기화 서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요. 기록은 이 기기에 그대로 저장돼요.</p>`;
+      return;
+    }
+    if (!u) {
+      $('syncSub').textContent = '이메일로 받은 링크를 누르면 로그인돼요';
+      $('syncBody').innerHTML = `<form id="syncForm"><div><label class="f">이메일</label><input type="text" id="syncEmail" inputmode="email" autocomplete="email" required></div>
+        <button class="primary" type="submit" id="syncSend">로그인 링크 받기</button><div class="meta" id="syncMsg"></div></form>`;
+      $('syncForm').onsubmit = async e => {
+        e.preventDefault();
+        const email = $('syncEmail').value.trim(); if (!email) return;
+        $('syncSend').disabled = true; $('syncMsg').textContent = '보내는 중…';
+        try { await Sync.signIn(email); $('syncMsg').textContent = `${email} 메일함을 확인하세요. 링크는 1시간 동안 유효해요.`; }
+        catch (err) { $('syncMsg').textContent = '보내지 못했어요: ' + (err.message || err); $('syncSend').disabled = false; }
+      };
+      return;
+    }
+    const t = last ? new Date(last).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+    $('syncSub').textContent = u.email || '';
+    $('syncBody').innerHTML = `<div class="stats" style="grid-template-columns:1fr 1fr;margin-bottom:16px">
+        <div class="stat"><div class="n" style="font-size:18px">${esc(SYNC_LABEL[Sync.state] || '')}</div><div class="l">상태</div></div>
+        <div class="stat"><div class="n" style="font-size:18px">${esc(t)}</div><div class="l">마지막 동기화</div></div></div>
+      ${Sync.state === 'error' ? `<div class="form-error" style="margin-bottom:12px">${esc(Sync.error)}</div>` : ''}
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px"><button class="primary" type="button" id="syncNowBtn" style="margin:0">지금 동기화</button>
+        <button class="btn ghost" type="button" id="syncOutBtn">로그아웃</button></div>
+      <div class="meta" style="margin-top:10px">로그아웃해도 이 기기의 기록은 그대로 남아요.</div>`;
+    $('syncNowBtn').onclick = () => Sync.syncNow();
+    $('syncOutBtn').onclick = async () => { await Sync.signOut(); renderSyncPanel(); toast('로그아웃했어요'); };
+  }
+  $('syncBtn').onclick = e => { renderSyncPanel(); showOverlay('syncOverlay', e.currentTarget); if (!Sync.user && $('syncEmail')) setTimeout(() => $('syncEmail').focus(), 50); };
+
   loadData().then(d => {
     if (d) data = d; renderAll();
     handleHash();
+    Sync.init({ getData: () => data, setData: applyRemote, onStatus: renderSyncStatus });
   });
 </script>
 </body>

@@ -119,6 +119,7 @@
 </div>
 
 <script src="common.js"></script>
+<script src="sync.js"></script>
 <script>
   let rootDoc = document; // 화면 위에 띄웠을 때는 떠 있는 창의 문서를 가리켜요
   const $ = id => rootDoc.getElementById(id);
@@ -153,6 +154,14 @@
       q.onsuccess = () => { const d = norm(q.result); fn(d); st.put(d, 'data'); data = d; };
       tx.oncomplete = res; tx.onerror = () => rej(tx.error);
     });
+    if (bc) bc.postMessage('changed');
+    render();
+    Sync.markDirty();
+  }
+  // 다른 기기에서 받은 기록 반영 (로그인은 사이트와 함께 써서, 사이트에서 로그인하면 위젯도 자동으로 동기화돼요)
+  async function applyRemote(d) {
+    data = norm(d);
+    try { const db = await openDB(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(data, 'data'); t.oncomplete = res; t.onerror = res; }); } catch (e) {}
     if (bc) bc.postMessage('changed');
     render();
   }
@@ -341,7 +350,7 @@
 
   setInterval(() => { if (seoulToday() !== TODAY) { if (sel === TODAY) sel = seoulToday(); render(); } }, 60000);
   if (canPin) { $('pinBtn').classList.remove('hidden'); $('pinBtn').onclick = pinWidget; }
-  render(); load();
+  render(); load().then(() => Sync.init({ getData: () => data, setData: applyRemote }));
 </script>
 </body>
 </html>
