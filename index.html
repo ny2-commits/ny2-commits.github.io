@@ -451,6 +451,14 @@
   body.light .heat { gap: 2px; grid-template-columns: 30px repeat(31, 1fr); }
   body.light .bars12 { height: 90px; }
   body.light .hover-diary { min-height: 40px; font-size: 13px; padding: 8px 0; }
+  /* 12개월 바: 맥 Dock처럼 커서 근처가 커지는 효과 */
+  .pl-strip { display: flex; height: 50px; }
+  body.light .pl-strip { height: 46px; }
+  .pl-strip button { flex: 1 1 0; min-width: 0; justify-content: flex-end; overflow: visible;
+                     transition: flex-grow .2s cubic-bezier(.2,.8,.2,1), background .15s, color .15s; }
+  .pl-strip button > span:first-child { display: inline-block; transform-origin: center bottom; will-change: transform;
+                     transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+  .pl-strip.instant button, .pl-strip.instant button > span:first-child { transition: none; }
   .hidden { display: none !important; }
 
   @media (max-width: 600px) {
@@ -1735,6 +1743,7 @@
         </div>
       </div>`;
     if (focusId) { const f = $(focusId); if (f) f.focus(); }
+    if (dockX !== null) applyDock(true);
   }
   function planChanged(focusId) { cleanPlan(planKey()); save(); renderPlanner(focusId); renderMonthTodo(); }
   $('planBody').addEventListener('click', e => {
@@ -1773,6 +1782,35 @@
     if (v === 'plan') renderPlanner(); else renderSchedules();
     slideIn(v === 'plan' ? $('planBody') : $('scheduleList'), 0, 8, 260);
   }
+  // 12개월 바 Dock 효과: 커서와의 거리에 따라 칸 너비와 글자가 부드럽게 커져요 (가까울수록 크게, 이웃도 연쇄적으로)
+  const DOCK_GROW = 1.1, DOCK_SCALE = 0.85, DOCK_SPREAD = 70;
+  const dockOK = !REDUCE && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  let dockX = null, dockRAF = 0;
+  function applyDock(instant) {
+    const strip = $('planBody').querySelector('.pl-strip'); if (!strip) return;
+    const rect = strip.getBoundingClientRect(), btns = strip.querySelectorAll('button'), cw = rect.width / btns.length;
+    if (instant) strip.classList.add('instant');
+    btns.forEach((b, i) => {
+      // 원래(커지기 전) 칸 중심 기준으로 거리를 재서 흔들림 없이 계산해요
+      const k = dockX === null ? 0 : Math.exp(-((dockX - (rect.left + cw * (i + 0.5))) ** 2) / (2 * DOCK_SPREAD ** 2));
+      b.style.flexGrow = (1 + k * DOCK_GROW).toFixed(3);
+      b.firstElementChild.style.transform = k > 0.002 ? `scale(${(1 + k * DOCK_SCALE).toFixed(3)})` : '';
+    });
+    if (instant) requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.remove('instant')));
+  }
+  if (dockOK) {
+    $('planBody').addEventListener('mousemove', e => {
+      if (!e.target.closest || !e.target.closest('.pl-strip')) return;
+      dockX = e.clientX;
+      if (!dockRAF) dockRAF = requestAnimationFrame(() => { dockRAF = 0; applyDock(); });
+    });
+    $('planBody').addEventListener('mouseout', e => {
+      if (!e.target.closest || !e.target.closest('.pl-strip')) return;
+      if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.pl-strip')) return;
+      dockX = null; applyDock();
+    });
+  }
+
   // 12개월 바: 커서만 올려도 그 달로 바뀌어요
   let pmHoverT = null;
   $('planBody').addEventListener('mouseover', e => {
