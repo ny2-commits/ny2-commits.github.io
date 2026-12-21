@@ -17,13 +17,16 @@
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body { background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; user-select: none; overflow: hidden; display: flex; flex-direction: column; }
+  html { scrollbar-width: thin; scrollbar-color: #555 var(--bg); background: var(--bg); }
+  html::-webkit-scrollbar { width: 8px; }
+  html::-webkit-scrollbar-thumb { background: #555; }
+  html::-webkit-scrollbar-track { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; user-select: none; overflow-x: hidden; }
   button, input { font-family: inherit; color: inherit; }
 
   /* 창 제목줄(Window Controls Overlay 사용 시) 위를 끌어서 옮길 수 있게 */
-  .drag { height: env(titlebar-area-height, 0px); flex: none; -webkit-app-region: drag; app-region: drag; }
-  .wrap { flex: 1; display: flex; flex-direction: column; padding: 14px 16px 12px; min-height: 0; }
+  .drag { position: sticky; top: 0; z-index: 5; background: var(--bg); height: env(titlebar-area-height, 0px); -webkit-app-region: drag; app-region: drag; }
+  .wrap { display: flex; flex-direction: column; padding: 14px 16px 12px; min-height: calc(100vh - env(titlebar-area-height, 0px)); }
 
   .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding-bottom: 10px; -webkit-app-region: drag; app-region: drag; }
   .head button, .head .open { -webkit-app-region: no-drag; app-region: no-drag; }
@@ -54,13 +57,13 @@
   .dot { width: 4px; height: 4px; border-radius: 50%; }
   .cell.today .dot { box-shadow: 0 0 0 1px var(--bg); }
 
-  .todo { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 14px; }
+  .todo { flex: 1 0 auto; display: flex; flex-direction: column; margin-top: 14px; }
   .t-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding-bottom: 5px; border-bottom: 2px solid var(--ink); flex: none; }
   .t-head .back { background: none; border: 0; color: var(--gray); font: inherit; letter-spacing: .04em; cursor: pointer; padding: 0; text-transform: none; }
   .t-head .back:hover { color: var(--ink); }
   .progress { height: 3px; background: var(--soft); flex: none; }
   .progress i { display: block; height: 100%; background: var(--ink); transition: width .25s; }
-  .t-body { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #444 transparent; padding-bottom: 4px; }
+  .t-body { flex: 1 0 auto; padding-bottom: 4px; }
   .slot { margin-top: 10px; }
   .slot h4 { margin: 0; font-size: 10px; font-weight: 700; color: var(--gray); letter-spacing: .06em; display: flex; justify-content: space-between; }
   .item { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
@@ -84,6 +87,14 @@
   .pin { font-size: 10px; font-weight: 700; letter-spacing: .04em; border: 1px solid #444; padding: 2px 6px; }
   .pin:hover { border-color: var(--ink); }
   body.pinned::before { content: '화면 위에 떠 있어요 · 이 창은 최소화해도 돼요'; display: block; padding: 24px 16px; font-size: 12px; color: var(--gray); }
+  /* 날짜에 커서를 올리면 일정 이름 */
+  .tip { position: fixed; z-index: 70; left: 0; top: 0; background: var(--ink); color: var(--bg); padding: 8px 10px; font-size: 12px; line-height: 1.55;
+         pointer-events: none; max-width: 240px; box-shadow: 0 6px 20px rgba(0,0,0,.35); opacity: 0; transform: translateY(-3px); transition: opacity .12s, transform .12s; }
+  .tip.on { opacity: 1; transform: none; }
+  .tip .r { display: flex; gap: 7px; align-items: center; white-space: nowrap; }
+  .tip .r b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+  .tip .d { width: 7px; height: 7px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(128,128,128,.5); }
+  .tip .tm { opacity: .55; font-size: 11px; margin-left: auto; padding-left: 10px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -232,7 +243,7 @@
       if (d < 1 || d > dim) { h += `<div class="cell empty"></div>`; continue; }
       const date = ds(y, m, d), cs = colorsOn(date).slice(0, 4);
       h += `<button class="cell ${i % 7 === 0 ? 'sun' : ''} ${HOLIDAYS[date] ? 'hol' : ''} ${date === TODAY ? 'today' : ''} ${date === sel && sel !== TODAY ? 'sel' : ''}"
-              data-date="${date}" title="${HOLIDAYS[date] ? esc(HOLIDAYS[date]) : ''}"><span>${d}</span><span class="dots">${cs.map(c => `<i class="dot" style="background:${esc(c)}"></i>`).join('')}</span></button>`;
+              data-date="${date}"><span>${d}</span><span class="dots">${cs.map(c => `<i class="dot" style="background:${esc(c)}"></i>`).join('')}</span></button>`;
     }
     $('grid').innerHTML = h;
   }
@@ -276,7 +287,53 @@
   $('next').onclick = () => { view.m++; if (view.m > 11) { view.m = 0; view.y++; } renderCal(); };
   $('reset').onclick = () => { const t = parse(TODAY); view = { y: t.y, m: t.m }; sel = TODAY; render(); };
 
+
+  // ---------- 날짜 위에 커서: 일정 이름 보여 주기 (문화생활 제외) ----------
+  function tipRows(date) {
+    const rows = [];
+    data.schedules.filter(s => occursOn(s, date)).sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+      .forEach(s => rows.push({ c: s.color, t: s.title, m: s.time || '' }));
+    data.jobs.forEach(j => {
+      const nm = j.company || j.role || '공고';
+      if (j.deadline === date) rows.push({ c: j.color, t: nm, m: '마감' + (j.time ? ' ' + j.time : '') });
+      if (j.nextDate === date) rows.push({ c: j.color, t: nm, m: j.nextLabel || '전형' });
+    });
+    return rows;
+  }
+  let tipT = null, tipCell = null;
+  function tipEl() {
+    let t = rootDoc.getElementById('tip');
+    if (!t) { t = rootDoc.createElement('div'); t.id = 'tip'; t.className = 'tip'; rootDoc.body.appendChild(t); }
+    return t;
+  }
+  function hideTip() { clearTimeout(tipT); tipCell = null; const t = rootDoc.getElementById('tip'); if (t) t.classList.remove('on'); }
+  function showTip(cell) {
+    const rows = tipRows(cell.dataset.date), t = tipEl();
+    if (!rows.length) return t.classList.remove('on');
+    t.innerHTML = rows.map(r => `<div class="r"><i class="d" style="background:${esc(r.c)}"></i><b>${esc(r.t)}</b>${r.m ? `<span class="tm">${esc(r.m)}</span>` : ''}</div>`).join('');
+    const win = rootDoc.defaultView, b = cell.getBoundingClientRect();
+    t.style.left = '0px'; t.style.top = '0px';
+    const w = t.offsetWidth, h = t.offsetHeight;
+    let x = b.left + 4, y = b.bottom + 6;
+    if (x + w > win.innerWidth - 8) x = Math.max(8, win.innerWidth - 8 - w);
+    if (y + h > win.innerHeight - 8) y = b.top - h - 6;
+    t.style.left = x + 'px'; t.style.top = Math.max(8, y) + 'px';
+    t.classList.add('on');
+  }
+  function bindTip(doc) {
+    doc.addEventListener('mouseover', e => {
+      const c = e.target.closest && e.target.closest('.cell[data-date]');
+      if (!c) { if (tipCell) hideTip(); return; }
+      if (c === tipCell) return;
+      tipCell = c; clearTimeout(tipT); tipT = setTimeout(() => { if (tipCell === c) showTip(c); }, 110);
+    });
+    doc.addEventListener('mouseleave', hideTip);
+    doc.addEventListener('mousedown', hideTip);
+    doc.defaultView.addEventListener('scroll', hideTip, true);
+  }
+
   function bindEvents(doc) {
+  bindTip(doc);
   doc.addEventListener('click', e => {
     const t = e.target, c = t.closest('.cell[data-date]');
     if (c) { selectDay(c.dataset.date); return; }
