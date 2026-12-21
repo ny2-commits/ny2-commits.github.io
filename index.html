@@ -349,6 +349,15 @@
   .tip .r b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
   .tip .d { width: 7px; height: 7px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(128,128,128,.5); }
   .tip .tm { opacity: .55; font-size: 11px; margin-left: auto; padding-left: 10px; }
+  /* 달력을 화면 높이에 맞춰 줄이기 (비율은 그대로) */
+  .cal-inner { margin: 0 auto; }
+  .cal-inner.fit { max-width: var(--calw); }
+  .cal-inner.fit .cal-head { margin: 22px 0 14px; }
+  .cal-inner.fit .month-name { font-size: clamp(40px, calc(var(--calw) * 0.125), 120px); }
+  .cal-inner.fit .year { font-size: clamp(18px, calc(var(--calw) * 0.036), 38px); }
+  .cal-inner.fit .cell { aspect-ratio: 1 / 0.8; padding-top: calc(var(--cellw) * 0.06); }
+  .cal-inner.fit .num { font-size: clamp(20px, calc(var(--cellw) * 0.42), 66px); }
+  .cal-inner.fit .month-todo { margin-top: 18px; }
   .hidden { display: none !important; }
 
   @media (max-width: 600px) {
@@ -396,6 +405,7 @@
 
   <!-- 달력 -->
   <section id="calendar">
+   <div class="cal-inner" id="calInner">
     <div class="cal-head">
       <button class="plain month-name" id="monthName" aria-label="월 선택"></button>
       <div class="cal-side">
@@ -414,6 +424,7 @@
       <div class="mt-list" id="mtList"></div>
       <div class="todo-add"><input type="text" id="mtInput" placeholder="이달의 할 일"><button type="button" id="mtAdd" aria-label="추가">+</button></div>
     </div>
+   </div>
   </section>
 
   <!-- 일정 -->
@@ -915,7 +926,30 @@
     }
     $('grid').innerHTML = html;
     renderMonthTodo();
+    fitCalendar();
   }
+  // 창 높이 안에 달력 + 이달의 할 일이 한 번에 들어오도록 칸 크기를 계산해요 (6주 기준으로 고정해서 달마다 크기가 바뀌지 않게)
+  function fitCalendar() {
+    const inner = $('calInner');
+    if (window.innerWidth <= 600 || $('calendar').classList.contains('hidden')) { inner.classList.remove('fit'); return; }
+    const avW = inner.parentElement.clientWidth, RATIO = 0.8, ROWS = 6;
+    let calw = Math.min(avW, 1040);
+    inner.classList.add('fit');
+    for (let i = 0; i < 3; i++) {
+      inner.style.setProperty('--calw', calw + 'px'); inner.style.setProperty('--cellw', (calw / 7) + 'px');
+      const gridTop = $('grid').getBoundingClientRect().top + window.scrollY;
+      const wd = $('grid').querySelector('.wd'), wdH = wd ? wd.offsetHeight : 30;
+      const todo = inner.querySelector('.month-todo'), todoH = todo.offsetHeight + 18;
+      const avH = window.innerHeight - gridTop - wdH - todoH - 20;
+      const cellW = Math.max(52, Math.min(avW / 7, (avH / ROWS) / RATIO));
+      const next = Math.round(cellW * 7);
+      if (Math.abs(next - calw) < 2) { calw = next; break; }
+      calw = next;
+    }
+    inner.style.setProperty('--calw', calw + 'px'); inner.style.setProperty('--cellw', (calw / 7) + 'px');
+  }
+  let fitT = null;
+  window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitCalendar, 80); });
   // ---------- 이달의 할 일 (보고 있는 달 기준) ----------
   const mtKey = () => `${view.y}-${pad(view.m + 1)}`;
   function renderMonthTodo() {
@@ -1028,6 +1062,7 @@
     if (name === 'schedule') renderSchedules();
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     placeInk();
+    if (name === 'calendar') requestAnimationFrame(fitCalendar);
     requestAnimationFrame(() => slideIn($(name), dir * 24, 0, 380));
     TAB_ORDER.forEach(id => $(id).classList.toggle('hidden', id !== name));
     document.body.classList.toggle('light', name !== 'calendar');
@@ -1874,7 +1909,7 @@
   setInterval(() => { if (seoulToday() !== TODAY) renderAll(); }, 60000);
 
   renderAll();
-  placeInk(); (document.fonts ? document.fonts.ready : Promise.resolve()).then(placeInk);
+  placeInk(); (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { placeInk(); fitCalendar(); });
   // 위젯에서 열면 주소 뒤에 #d=날짜 또는 #go 가 붙어요. 이미 열린 창이면 새로고침 없이 여기서 처리해요.
   window.name = 'record-site';
   function handleHash() {
