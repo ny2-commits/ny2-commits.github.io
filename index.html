@@ -55,7 +55,8 @@
   .picker { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 0; margin: -4px 0 18px; }
   .picker-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
   .picker-head button { background: none; border: 0; color: var(--ink); font-size: 16px; font-weight: 700; cursor: pointer; padding: 4px 10px; }
-  .picker-grid { display: grid; grid-template-columns: repeat(6, 1fr); }
+  .picker-grid { display: grid; grid-template-columns: repeat(6, 1fr); position: relative; }
+  .picker-grid button > span { display: inline-block; will-change: transform; transition: transform .2s cubic-bezier(.2,.8,.2,1); }
   .picker-grid button { background: none; border: 0; color: var(--ink); padding: 12px 0; font-size: 18px; font-weight: 800; letter-spacing: -0.03em; cursor: pointer; }
   .picker-grid button:hover { background: var(--soft); }
   .picker-grid button.on { background: var(--ink); color: var(--bg); }
@@ -143,6 +144,7 @@
   .book { position: relative; border: 0; padding: 12px 0 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
           color: #1d1d1d; box-shadow: inset -2px 0 0 rgba(0,0,0,.08), inset 2px 0 0 rgba(255,255,255,.25); transition: transform .18s ease; overflow: hidden; }
   .book:hover { transform: translateY(-8px); }
+  @media (hover: hover) and (pointer: fine) { .book:hover { transform: none; } }
   .book .band { position: absolute; left: 0; right: 0; top: 18px; height: 3px; }
   .book .spine-title { writing-mode: vertical-rl; font-size: 12px; font-weight: 700; letter-spacing: .02em; margin-top: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-height: 0; }
   .book .spine-foot { font-size: 9px; font-weight: 700; letter-spacing: .04em; opacity: .65; margin-top: 6px; }
@@ -1006,10 +1008,10 @@
   function renderPicker() {
     const el = $('picker');
     if (pickerMode === 'month') {
-      el.innerHTML = `<div class="picker-grid">${MONTHS.map((n, i) => `<button type="button" data-pm="${i}" class="${i === view.m ? 'on' : ''}">${n.slice(0, 3)}</button>`).join('')}</div>`;
+      el.innerHTML = `<div class="picker-grid">${MONTHS.map((n, i) => `<button type="button" data-pm="${i}" class="${i === view.m ? 'on' : ''}"><span>${n.slice(0, 3)}</span></button>`).join('')}</div>`;
     } else {
       el.innerHTML = `<div class="picker-head"><button type="button" data-ys="-12" aria-label="이전">←</button><span>${yearStart} – ${yearStart + 11}</span><button type="button" data-ys="12" aria-label="다음">→</button></div>
-        <div class="picker-grid">${Array.from({ length: 12 }, (_, i) => yearStart + i).map(y => `<button type="button" data-py="${y}" class="${y === view.y ? 'on' : ''}">${y}</button>`).join('')}</div>`;
+        <div class="picker-grid">${Array.from({ length: 12 }, (_, i) => yearStart + i).map(y => `<button type="button" data-py="${y}" class="${y === view.y ? 'on' : ''}"><span>${y}</span></button>`).join('')}</div>`;
     }
     const wasHidden = el.classList.contains('hidden');
     el.classList.remove('hidden');
@@ -1783,7 +1785,7 @@
     slideIn(v === 'plan' ? $('planBody') : $('scheduleList'), 0, 8, 260);
   }
   // 12개월 바 Dock 효과: 커서와의 거리에 따라 칸 너비와 글자가 부드럽게 커져요 (가까울수록 크게, 이웃도 연쇄적으로)
-  const DOCK_GROW = 1.1, DOCK_SCALE = 0.85, DOCK_SPREAD = 70;
+  const DOCK_GROW = 0.55, DOCK_SCALE = 0.4, DOCK_SPREAD = 70;
   const dockOK = !REDUCE && matchMedia('(hover: hover) and (pointer: fine)').matches;
   let dockX = null, dockRAF = 0;
   function applyDock(instant) {
@@ -1797,6 +1799,37 @@
       b.firstElementChild.style.transform = k > 0.002 ? `scale(${(1 + k * DOCK_SCALE).toFixed(3)})` : '';
     });
     if (instant) requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.remove('instant')));
+  }
+  const gauss = (d2, s) => Math.exp(-d2 / (2 * s * s));
+  // 달력 연·월 선택판: 커서 주변 글자가 함께 커져요 (2줄 격자라 위아래 거리도 계산)
+  function pickerDock(x, y) {
+    const grid = $('picker').querySelector('.picker-grid'); if (!grid) return;
+    const g = grid.getBoundingClientRect();
+    [...grid.children].forEach(b => {
+      const cx = g.left + b.offsetLeft + b.offsetWidth / 2, cy = g.top + b.offsetTop + b.offsetHeight / 2;
+      const k = x === null ? 0 : gauss((x - cx) ** 2 + ((y - cy) * 1.6) ** 2, 62);
+      b.firstElementChild.style.transform = k > 0.003 ? `scale(${(1 + k * 0.38).toFixed(3)})` : '';
+    });
+  }
+  // 책장: 커서 근처 책이 살짝 떠오르고 이웃 책도 조금씩 따라 올라와요
+  function shelfDock(x, y) {
+    $('cultureView').querySelectorAll('.slot').forEach(sl => {
+      const book = sl.querySelector('.book'); if (!book) return;
+      const r = sl.getBoundingClientRect();
+      const sameRow = y !== null && y >= r.top - 10 && y <= r.bottom + 10;
+      const k = x === null || !sameRow ? 0 : gauss((x - (r.left + r.width / 2)) ** 2, 46);
+      book.style.transform = k > 0.003 ? `translateY(${(-k * 10).toFixed(1)}px)` : '';
+    });
+  }
+  if (dockOK) {
+    let pRAF = 0, sRAF = 0;
+    $('picker').addEventListener('mousemove', e => { const x = e.clientX, y = e.clientY; if (!pRAF) pRAF = requestAnimationFrame(() => { pRAF = 0; pickerDock(x, y); }); });
+    $('picker').addEventListener('mouseleave', () => pickerDock(null, null));
+    $('cultureView').addEventListener('mousemove', e => {
+      if (!e.target.closest || !e.target.closest('.shelf')) return;
+      const x = e.clientX, y = e.clientY; if (!sRAF) sRAF = requestAnimationFrame(() => { sRAF = 0; shelfDock(x, y); });
+    });
+    $('cultureView').addEventListener('mouseleave', () => shelfDock(null, null));
   }
   if (dockOK) {
     $('planBody').addEventListener('mousemove', e => {
