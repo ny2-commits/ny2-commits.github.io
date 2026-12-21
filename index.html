@@ -2123,15 +2123,30 @@
       return;
     }
     if (!u) {
-      $('syncSub').textContent = '이메일로 받은 링크를 누르면 로그인돼요';
-      $('syncBody').innerHTML = `<form id="syncForm"><div><label class="f">이메일</label><input type="text" id="syncEmail" inputmode="email" autocomplete="email" required></div>
-        <button class="primary" type="submit" id="syncSend">로그인 링크 받기</button><div class="meta" id="syncMsg"></div></form>`;
+      $('syncSub').textContent = '비밀번호를 정해 뒀다면 바로 로그인, 아니면 메일 링크로';
+      $('syncBody').innerHTML = `<form id="syncForm">
+        <div><label class="f">이메일</label><input type="text" id="syncEmail" inputmode="email" autocomplete="email" required></div>
+        <div><label class="f">비밀번호</label><input type="password" id="syncPw" autocomplete="current-password" style="width:100%;padding:9px 10px;border:1px solid var(--fline);font-size:14px;background:var(--field)"></div>
+        <button class="primary" type="submit" id="syncSend">로그인</button>
+        <button class="btn ghost" type="button" id="syncLink">비밀번호 없이 메일 링크로 로그인</button>
+        <div class="meta" id="syncMsg"></div></form>`;
+      const msg = t => $('syncMsg').textContent = t;
+      const nice = err => /rate limit/i.test(err.message || '') ? '메일은 1시간에 2통까지만 보낼 수 있어요. 잠시 뒤 다시 하거나 비밀번호로 로그인하세요.'
+        : /Invalid login/i.test(err.message || '') ? '이메일 또는 비밀번호가 맞지 않아요.' : (err.message || String(err));
       $('syncForm').onsubmit = async e => {
         e.preventDefault();
-        const email = $('syncEmail').value.trim(); if (!email) return;
-        $('syncSend').disabled = true; $('syncMsg').textContent = '보내는 중…';
-        try { await Sync.signIn(email); $('syncMsg').textContent = `${email} 메일함을 확인하세요. 링크는 1시간 동안 유효해요.`; }
-        catch (err) { $('syncMsg').textContent = '보내지 못했어요: ' + (err.message || err); $('syncSend').disabled = false; }
+        const email = $('syncEmail').value.trim(), pw = $('syncPw').value; if (!email) return;
+        if (!pw) return msg('비밀번호를 입력하거나, 아래 메일 링크 로그인을 눌러 주세요.');
+        $('syncSend').disabled = true; msg('로그인 중…');
+        try { await Sync.signInPassword(email, pw); msg(''); toast('로그인했어요'); closeOverlay('syncOverlay'); }
+        catch (err) { msg(nice(err)); }
+        $('syncSend').disabled = false;
+      };
+      $('syncLink').onclick = async () => {
+        const email = $('syncEmail').value.trim(); if (!email) return msg('이메일을 먼저 입력해 주세요.');
+        $('syncLink').disabled = true; msg('보내는 중…');
+        try { await Sync.signIn(email); msg(`${email} 메일함을 확인하세요. 링크는 1시간 동안 유효해요.`); }
+        catch (err) { msg(nice(err)); $('syncLink').disabled = false; }
       };
       return;
     }
@@ -2143,7 +2158,20 @@
       ${Sync.state === 'error' ? `<div class="form-error" style="margin-bottom:12px">${esc(Sync.error)}</div>` : ''}
       <div style="display:grid;grid-template-columns:1fr auto;gap:8px"><button class="primary" type="button" id="syncNowBtn" style="margin:0">지금 동기화</button>
         <button class="btn ghost" type="button" id="syncOutBtn">로그아웃</button></div>
-      <div class="meta" style="margin-top:10px">로그아웃해도 이 기기의 기록은 그대로 남아요.</div>`;
+      <div class="meta" style="margin-top:10px">로그아웃해도 이 기기의 기록은 그대로 남아요.</div>
+      <form id="pwForm" style="margin-top:22px">
+        <div class="section-label" style="margin-top:0"><span>비밀번호 설정</span><span></span></div>
+        <div class="meta" style="margin:0">정해 두면 다른 기기에서 메일 없이 바로 로그인할 수 있어요. 6자 이상.</div>
+        <input type="password" id="pwNew" autocomplete="new-password" minlength="6" style="width:100%;padding:9px 10px;border:1px solid var(--fline);font-size:14px;background:var(--field)">
+        <button class="btn" type="submit">비밀번호 저장</button><div class="meta" id="pwMsg"></div>
+      </form>`;
+    $('pwForm').onsubmit = async e => {
+      e.preventDefault();
+      const pw = $('pwNew').value; if (pw.length < 6) return $('pwMsg').textContent = '6자 이상으로 정해 주세요.';
+      $('pwMsg').textContent = '저장 중…';
+      try { await Sync.setPassword(pw); $('pwNew').value = ''; $('pwMsg').textContent = '저장했어요. 이제 다른 기기에서 이메일 + 비밀번호로 로그인하세요.'; }
+      catch (err) { $('pwMsg').textContent = '저장하지 못했어요: ' + (err.message || err); }
+    };
     $('syncNowBtn').onclick = () => Sync.syncNow();
     $('syncOutBtn').onclick = async () => { await Sync.signOut(); renderSyncPanel(); toast('로그아웃했어요'); };
   }

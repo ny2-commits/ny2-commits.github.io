@@ -132,6 +132,14 @@ const Sync = (() => {
       const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
       if (error) throw error;
     },
+    async signInPassword(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    },
+    async setPassword(password) {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) throw error;
+    },
     async signOut() { await sb.auth.signOut(); },
     get user() { return user; }, get state() { return state; }, get error() { return lastError; }, get ready() { return ready && !!sb; },
     lastSyncedAt() { return meta.get().lastSyncedAt || 0; },
