@@ -358,6 +358,47 @@
   .cal-inner.fit .cell { aspect-ratio: 1 / 0.8; padding-top: calc(var(--cellw) * 0.06); }
   .cal-inner.fit .num { font-size: clamp(20px, calc(var(--cellw) * 0.42), 66px); }
   .cal-inner.fit .month-todo { margin-top: 18px; }
+  /* 월간 계획 */
+  .pl-strip { display: grid; grid-template-columns: repeat(12, 1fr); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); margin-bottom: 28px; }
+  .pl-strip button { background: none; border: 0; border-right: 1px solid var(--hair); padding: 10px 0 8px; cursor: pointer; font-size: 11px; font-weight: 800;
+                     letter-spacing: .05em; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
+  .pl-strip button:last-child { border-right: 0; }
+  .pl-strip button:hover { background: var(--soft); }
+  .pl-strip button.on { background: var(--ink); color: var(--bg); }
+  .pl-strip button.past:not(.on) { color: var(--gray); }
+  .pl-strip button.now::after { content: ''; position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--red); }
+  .pl-strip .meter { width: 56%; height: 3px; background: var(--hair); }
+  .pl-strip button.on .meter { background: rgba(255,255,255,.25); }
+  .pl-strip .meter i { display: block; height: 100%; background: currentColor; }
+  .pl-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .pl-title h3 { font-size: clamp(36px, 6vw, 56px); font-weight: 800; letter-spacing: -0.05em; margin: 0; line-height: .9; }
+  .pl-tag { font-size: 11px; font-weight: 700; border: 1px solid var(--ink); padding: 2px 7px; }
+  .pl-tag.now { background: var(--ink); color: var(--bg); }
+  .pl-summary { font-size: 12px; color: var(--gray); margin: 10px 0 26px; }
+  .pl-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0 44px; align-items: start; }
+  .pl-col > .section-label:first-child { margin-top: 0; }
+  .pl-row { min-height: 42px; padding: 0 !important; gap: 10px !important; }
+  .pl-row:focus-within { border-bottom-color: var(--ink); }
+  .pl-row input[type=text], .pl-week input[type=text], .pl-memo { border: 0; background: transparent; padding: 10px 0; font-size: 14px; width: 100%; min-width: 0; }
+  .pl-row input[type=text]:focus, .pl-week input[type=text]:focus, .pl-memo:focus { outline: none; }
+  .pl-row.done input[type=text], .pl-row.done .tx { text-decoration: line-through; color: var(--gray); }
+  .pl-row .tx { flex: 1; font-size: 14px; padding: 10px 0; word-break: break-all; }
+  .pl-row .plus { width: 18px; text-align: center; color: var(--gray); font-weight: 700; flex: none; }
+  .pl-week { display: grid; grid-template-columns: 96px 1fr; gap: 0 12px; border-bottom: 1px solid var(--hair); padding: 2px 0; }
+  .pl-week:focus-within { border-bottom-color: var(--ink); }
+  .pl-week .wl { font-size: 11px; font-weight: 800; letter-spacing: .04em; padding-top: 12px; }
+  .pl-week .wl small { display: block; font-size: 11px; color: var(--gray); font-weight: 600; letter-spacing: 0; margin-top: 2px; }
+  .pl-week.cur .wl { color: var(--red); }
+  .pl-week .evs { display: flex; flex-wrap: wrap; gap: 3px 12px; padding-bottom: 9px; font-size: 11px; color: var(--gray); }
+  .pl-week .evs span { display: inline-flex; gap: 5px; align-items: center; }
+  .pl-week .evs .dot { width: 6px; height: 6px; box-shadow: 0 0 0 1px rgba(128,128,128,.45); }
+  .pl-memo { display: block; min-height: 96px; resize: vertical; border-bottom: 1px solid var(--hair) !important; line-height: 1.6; font-family: inherit; }
+  .pl-memo:focus { border-bottom-color: var(--ink) !important; }
+  @media (max-width: 760px) {
+    .pl-grid { grid-template-columns: 1fr; }
+    .pl-grid .pl-col + .pl-col { margin-top: 30px; }
+    .pl-strip button { font-size: 9px; letter-spacing: 0; }
+  }
   .hidden { display: none !important; }
 
   @media (max-width: 600px) {
@@ -485,7 +526,7 @@
   <section id="review" class="hidden">
     <div class="page-title">Review</div>
     <div class="rv-head">
-      <div class="mini-seg" id="rvSeg"><button type="button" data-rv="month" class="on">월간</button><button type="button" data-rv="year">연간</button></div>
+      <div class="mini-seg" id="rvSeg"><button type="button" data-rv="month" class="on">월간 계획</button><button type="button" data-rv="year">연간 회고</button></div>
       <div class="rv-nav"><button type="button" id="rvPrev" aria-label="이전">←</button><span id="rvLabel"></span><button type="button" id="rvNext" aria-label="다음">→</button></div>
     </div>
     <div id="rvBody"></div>
@@ -721,7 +762,7 @@
 
   // ---------- 저장소 ----------
   const LS_KEY = 'my-record-book-v2';
-  let data = { schedules: [], cultures: [], jobs: [], files: [], days: {}, watch: [], sites: [], monthTodos: {} };
+  let data = { schedules: [], cultures: [], jobs: [], files: [], days: {}, watch: [], sites: [], monthTodos: {}, plans: {} };
   const blobs = new Map(), urls = new Map();
   let dbp = null;
   function openDB() {
@@ -754,6 +795,7 @@
     d.watch = d.watch || [];
     d.sites = d.sites || [];
     d.monthTodos = d.monthTodos || {};
+    d.plans = d.plans || {};
     Object.values(d.days).forEach(v => { v.am = v.am || []; v.pm = v.pm || []; v.diary = v.diary || ''; if (typeof v.mood === 'string') v.mood = OLD_MOOD[v.mood] || 0; v.mood = v.mood || 0; });
     return d;
   }
@@ -1058,7 +1100,7 @@
     if (name === currentTab) return;
     const dir = Math.sign(TAB_ORDER.indexOf(name) - TAB_ORDER.indexOf(currentTab));
     currentTab = name;
-    if (name === 'review') renderReview();
+    if (name === 'review') renderReview(true);
     if (name === 'schedule') renderSchedules();
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     placeInk();
@@ -1669,10 +1711,14 @@
   const rvT = parse(seoulToday());
   let rv = { mode: 'month', y: rvT.y, m: rvT.m };
   const mo = m => (0.15 + m * 0.17).toFixed(2);
-  function renderReview() {
+  function renderReview(force) {
     const { mode, y, m } = rv;
+    // 계획표에 글을 쓰는 중에는 다시 그리지 않아요 (커서가 튀지 않게)
+    const a = document.activeElement;
+    if (!force && mode === 'month' && a && $('rvBody').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;
     $('rvLabel').textContent = mode === 'month' ? `${y}.${pad(m + 1)}` : `${y}`;
     document.querySelectorAll('#rvSeg button').forEach(b => b.classList.toggle('on', b.dataset.rv === mode));
+    if (mode === 'month') return renderPlanner();
     const dim = new Date(y, m + 1, 0).getDate();
     const start = mode === 'month' ? ds(y, m, 1) : `${y}-01-01`, end = mode === 'month' ? ds(y, m, dim) : `${y}-12-31`;
     const inP = d => d >= start && d <= end;
@@ -1686,17 +1732,7 @@
     const stat = (n, l) => `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
     let html = `<div class="stats">${stat(sched, '일정')}${stat(tdT ? Math.round(tdD / tdT * 100) + '%' : '—', `할 일 ${tdD}/${tdT}`)}${stat(days.filter(([, r]) => r.diary || r.mood).length, '기록한 날')}${stat(cult.length, '문화생활')}${stat(subm, '지원 제출')}${stat(avg ? MOOD_LABEL[Math.round(avg)] : '—', '평균 기분')}</div>`;
     const dayMap = Object.fromEntries(days);
-    if (mode === 'month') {
-      html += `<div class="section-label"><span>Mood</span><span>${moods.length}일</span></div><div class="mood-chart">` +
-        Array.from({ length: dim }, (_, i) => { const d = ds(y, m, i + 1), md = dayMap[d] && dayMap[d].mood;
-          return md ? `<div class="c" data-date="${d}" title="${m + 1}.${i + 1} ${MOOD_LABEL[md]}"><i style="height:${md * 20}%;opacity:${mo(md)}"></i></div>` : `<div class="c none" data-date="${d}"><i></i></div>`; }).join('') +
-        `</div><div class="axis">${Array.from({ length: dim }, (_, i) => `<span>${[1, 5, 10, 15, 20, 25, dim].includes(i + 1) ? i + 1 : ''}</span>`).join('')}</div>`;
-      const dl = days.filter(([, r]) => r.diary || r.mood);
-      html += `<div class="section-label"><span>한 줄</span><span>${dl.length}</span></div><div class="diary-list">` +
-        (dl.length ? dl.map(([d, r]) => `<div class="dl" data-date="${d}"><span class="dd">${short(d)} ${KWD[parse(d).w]}</span>${r.mood ? `<span class="mood-sq" style="opacity:${mo(r.mood)}"></span>` : '<span class="mood-sq" style="opacity:0"></span>'}<span>${esc(r.diary) || '<span style="color:var(--gray)">—</span>'}</span></div>`).join('') : '<div class="empty">기록 없음</div>') + `</div>`;
-      html += `<div class="section-label"><span>Culture</span><span>${cult.length}</span></div>` +
-        (cult.length ? cult.map(c => `<div class="item" style="cursor:pointer" data-book="${c.id}"><div class="date-box"><div class="d" style="font-size:22px">${parse(c.date).d}</div></div><div class="body"><div class="title"><span class="badge">${esc(c.type)}</span>${esc(c.title)}</div><div class="meta">${stars(c.rating)}</div></div></div>`).join('') : '<div class="empty">기록 없음</div>');
-    } else {
+    {
       html += `<div class="section-label"><span>Mood</span><span>${moods.length}일</span></div><div class="heat">` +
         MONTHS.map((mn, mi) => { const dm = new Date(y, mi + 1, 0).getDate();
           return `<span class="ml">${mn.slice(0, 3).toUpperCase()}</span>` + Array.from({ length: 31 }, (_, i) => {
@@ -1716,10 +1752,97 @@
     }
     $('rvBody').innerHTML = html;
   }
-  $('rvSeg').addEventListener('click', e => { const b = e.target.closest('[data-rv]'); if (b && b.dataset.rv !== rv.mode) { rv.mode = b.dataset.rv; renderReview(); slideIn($('rvBody'), 0, 8, 260); } });
+  // ---------- 월간 계획 ----------
+  const planKey = () => `${rv.y}-${pad(rv.m + 1)}`;
+  const getPlan = k => data.plans[k] || (data.plans[k] = { goals: [], weeks: {}, memo: '' });
+  function cleanPlan(k) { const p = data.plans[k]; if (p && !p.goals.length && !p.memo && !Object.values(p.weeks).some(Boolean)) delete data.plans[k]; }
+  let planT = null;
+  const planSave = () => { clearTimeout(planT); planT = setTimeout(() => { cleanPlan(planKey()); save(); }, 400); };
+  function renderPlanner(focusId) {
+    const { y, m } = rv, k = planKey(), plan = data.plans[k] || { goals: [], weeks: {}, memo: '' };
+    const todos = data.monthTodos[k] || [], tp = parse(seoulToday()), curK = `${tp.y}-${pad(tp.m + 1)}`;
+    const gD = plan.goals.filter(g => g.done).length, tD = todos.filter(t => t.done).length;
+    const strip = MONTHS.map((n, i) => {
+      const kk = `${y}-${pad(i + 1)}`, pl = data.plans[kk], gs = pl ? pl.goals : [], dn = gs.filter(g => g.done).length;
+      return `<button type="button" data-pmonth="${i}" class="${i === m ? 'on' : ''} ${kk === curK ? 'now' : ''} ${kk < curK ? 'past' : ''}" title="${n}${gs.length ? ` · 목표 ${dn}/${gs.length}` : ''}">
+        <span>${n.slice(0, 3).toUpperCase()}</span><span class="meter">${gs.length ? `<i style="width:${dn / gs.length * 100}%"></i>` : ''}</span></button>`;
+    }).join('');
+    const tag = k === curK ? '<span class="pl-tag now">이번 달</span>' : k < curK ? '<span class="pl-tag">지난 달</span>' : '<span class="pl-tag">계획</span>';
+    const goalRows = plan.goals.map(g => `<div class="todo-item pl-row ${g.done ? 'done' : ''}">
+        <input type="checkbox" data-plg-check="${g.id}" ${g.done ? 'checked' : ''} aria-label="달성">
+        <input type="text" data-plg-text="${g.id}" value="${esc(g.text)}" maxlength="80">
+        <button type="button" class="tbtn x" data-plg-del="${g.id}" aria-label="삭제">×</button></div>`).join('');
+    const todoRows = [...todos.filter(t => !t.done), ...todos.filter(t => t.done)].map(t => `<div class="todo-item pl-row ${t.done ? 'done' : ''}">
+        <input type="checkbox" data-pltd-check="${t.id}" ${t.done ? 'checked' : ''} aria-label="완료"><span class="tx">${esc(t.text)}</span>
+        <button type="button" class="tbtn x" data-pltd-del="${t.id}" aria-label="삭제">×</button></div>`).join('');
+    // 주차: 일요일 시작, 그달 안의 날짜만
+    const first = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate(), weeks = [];
+    for (let d = 1 - first, n = 1; d <= dim; d += 7, n++) weeks.push({ n, s: ds(y, m, Math.max(1, d)), e: ds(y, m, Math.min(dim, d + 6)) });
+    const today = seoulToday();
+    const weekRows = weeks.map(w => {
+      const evs = [];
+      data.schedules.filter(sc => occursIn(sc, w.s, w.e)).forEach(sc => evs.push({ c: sc.color, t: sc.title }));
+      data.jobs.forEach(j => { if (j.deadline && j.deadline >= w.s && j.deadline <= w.e) evs.push({ c: j.color, t: `${j.company || j.role || '공고'} 마감` }); });
+      const shown = evs.slice(0, 6);
+      return `<div class="pl-week ${today >= w.s && today <= w.e ? 'cur' : ''}">
+        <div class="wl">W${w.n}<small>${short(w.s)} – ${short(w.e)}</small></div>
+        <div><input type="text" data-plw="${w.s}" value="${esc(plan.weeks[w.s] || '')}" placeholder="이번 주 초점" maxlength="100">
+          ${evs.length ? `<div class="evs">${shown.map(e => `<span><i class="dot" style="background:${esc(e.c)}"></i>${esc(e.t)}</span>`).join('')}${evs.length > 6 ? `<span>+${evs.length - 6}</span>` : ''}</div>` : ''}</div>
+      </div>`;
+    }).join('');
+    $('rvBody').innerHTML = `<div class="pl-strip">${strip}</div>
+      <div class="pl-title"><h3>${MONTHS[m]}</h3>${tag}</div>
+      <div class="pl-summary">목표 ${gD} / ${plan.goals.length} · 할 일 ${tD} / ${todos.length}</div>
+      <div class="pl-grid">
+        <div class="pl-col">
+          <div class="section-label"><span>Goals · 목표</span><span>${plan.goals.length ? gD + ' / ' + plan.goals.length : ''}</span></div>
+          ${goalRows}
+          <div class="todo-item pl-row"><span class="plus">+</span><input type="text" id="plGoalAdd" placeholder="목표 추가" maxlength="80"></div>
+          <div class="section-label" style="margin-top:34px"><span>To do · 할 일</span><span>${todos.length ? tD + ' / ' + todos.length : ''}</span></div>
+          ${todoRows}
+          <div class="todo-item pl-row"><span class="plus">+</span><input type="text" id="plTodoAdd" placeholder="할 일 추가" maxlength="80"></div>
+        </div>
+        <div class="pl-col">
+          <div class="section-label"><span>Weeks · 주간</span><span></span></div>
+          ${weekRows}
+          <div class="section-label" style="margin-top:34px"><span>Memo</span><span id="plSaved"></span></div>
+          <textarea class="pl-memo" id="plMemo" placeholder="이달의 메모">${esc(plan.memo || '')}</textarea>
+        </div>
+      </div>`;
+    if (focusId) { const f = $(focusId); if (f) f.focus(); }
+  }
+  function planChanged(focusId) { cleanPlan(planKey()); save(); renderPlanner(focusId); renderMonthTodo(); }
+  $('rvBody').addEventListener('click', e => {
+    const t = e.target, d = t.dataset;
+    const pm = t.closest('[data-pmonth]');
+    if (pm) { const to = Number(pm.dataset.pmonth), dir = Math.sign(to - rv.m); rv.m = to; renderReview(true); slideIn($('rvBody').querySelector('.pl-grid'), dir * 20, 0, 300); return; }
+    if (d.plgDel) { const p = getPlan(planKey()); p.goals = p.goals.filter(g => g.id !== d.plgDel); return planChanged(); }
+    if (d.pltdDel) { const k = planKey(); data.monthTodos[k] = (data.monthTodos[k] || []).filter(x => x.id !== d.pltdDel); if (!data.monthTodos[k].length) delete data.monthTodos[k]; return planChanged(); }
+  });
+  $('rvBody').addEventListener('change', e => {
+    const d = e.target.dataset;
+    if (d.plgCheck) { const g = getPlan(planKey()).goals.find(x => x.id === d.plgCheck); if (g) { g.done = e.target.checked; planChanged(); } }
+    if (d.pltdCheck) { const it = (data.monthTodos[planKey()] || []).find(x => x.id === d.pltdCheck); if (it) { it.done = e.target.checked; planChanged(); } }
+  });
+  $('rvBody').addEventListener('input', e => {
+    const t = e.target, d = t.dataset, p = () => getPlan(planKey());
+    if (d.plgText) { const g = p().goals.find(x => x.id === d.plgText); if (g) { g.text = t.value; planSave(); } }
+    else if (d.plw) { p().weeks[d.plw] = t.value; planSave(); }
+    else if (t.id === 'plMemo') { p().memo = t.value; planSave(); const sv = $('plSaved'); if (sv) sv.textContent = '저장됨'; }
+  });
+  $('rvBody').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    const t = e.target;
+    if (t.id === 'plGoalAdd' && t.value.trim()) { e.preventDefault(); getPlan(planKey()).goals.push({ id: uid(), text: t.value.trim(), done: false }); return planChanged('plGoalAdd'); }
+    if (t.id === 'plTodoAdd' && t.value.trim()) { e.preventDefault(); const k = planKey(); (data.monthTodos[k] = data.monthTodos[k] || []).push({ id: uid(), text: t.value.trim(), done: false }); return planChanged('plTodoAdd'); }
+    if ((t.dataset.plgText || t.dataset.plw) && t.tagName === 'INPUT') { e.preventDefault(); t.blur(); }
+  });
+  $('rvBody').addEventListener('focusout', e => { if (e.target.matches && e.target.matches('[data-plg-text], [data-plw], #plMemo')) { clearTimeout(planT); cleanPlan(planKey()); save(); } });
+
+  $('rvSeg').addEventListener('click', e => { const b = e.target.closest('[data-rv]'); if (b && b.dataset.rv !== rv.mode) { rv.mode = b.dataset.rv; renderReview(true); slideIn($('rvBody'), 0, 8, 260); } });
   function rvMove(dir) {
     if (rv.mode === 'month') { rv.m += dir; if (rv.m < 0) { rv.m = 11; rv.y--; } if (rv.m > 11) { rv.m = 0; rv.y++; } } else rv.y += dir;
-    renderReview(); slideIn($('rvBody'), dir * 24, 0, 320);
+    renderReview(true); slideIn($('rvBody'), dir * 24, 0, 320);
   }
   const HD_DEFAULT = '<span class="muted">날짜 위에 커서를 올리면 그날의 한 줄이 보여요</span>';
   $('rvBody').addEventListener('mouseover', e => {
