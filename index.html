@@ -471,8 +471,13 @@
   <!-- 일정 -->
   <section id="schedule" class="hidden">
     <div class="page-title">Schedule</div>
-    <div class="toolbar"><span></span><button class="btn" data-open="schedule">+ 일정</button></div>
-    <div id="scheduleList"></div>
+    <div class="rv-head">
+      <div class="mini-seg" id="schSeg"><button type="button" data-sv="plan" class="on">월간 계획</button><button type="button" data-sv="list">일정 목록</button></div>
+      <div class="rv-nav" id="planNav"><button type="button" id="plPrev" aria-label="이전 달">←</button><span id="plLabel"></span><button type="button" id="plNext" aria-label="다음 달">→</button></div>
+      <button class="btn hidden" data-open="schedule" id="schAdd">+ 일정</button>
+    </div>
+    <div id="planBody"></div>
+    <div id="scheduleList" class="hidden"></div>
   </section>
 
   <!-- 문화생활 -->
@@ -526,7 +531,7 @@
   <section id="review" class="hidden">
     <div class="page-title">Review</div>
     <div class="rv-head">
-      <div class="mini-seg" id="rvSeg"><button type="button" data-rv="month" class="on">월간 계획</button><button type="button" data-rv="year">연간 회고</button></div>
+      <span></span>
       <div class="rv-nav"><button type="button" id="rvPrev" aria-label="이전">←</button><span id="rvLabel"></span><button type="button" id="rvNext" aria-label="다음">→</button></div>
     </div>
     <div id="rvBody"></div>
@@ -1101,7 +1106,7 @@
     const dir = Math.sign(TAB_ORDER.indexOf(name) - TAB_ORDER.indexOf(currentTab));
     currentTab = name;
     if (name === 'review') renderReview(true);
-    if (name === 'schedule') renderSchedules();
+    if (name === 'schedule') { renderSchedules(); renderPlanner(); }
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     placeInk();
     if (name === 'calendar') requestAnimationFrame(fitCalendar);
@@ -1709,16 +1714,11 @@
 
   // ---------- 회고 ----------
   const rvT = parse(seoulToday());
-  let rv = { mode: 'month', y: rvT.y, m: rvT.m };
+  let rv = { mode: 'year', y: rvT.y, m: rvT.m };
   const mo = m => (0.15 + m * 0.17).toFixed(2);
   function renderReview(force) {
     const { mode, y, m } = rv;
-    // 계획표에 글을 쓰는 중에는 다시 그리지 않아요 (커서가 튀지 않게)
-    const a = document.activeElement;
-    if (!force && mode === 'month' && a && $('rvBody').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;
-    $('rvLabel').textContent = mode === 'month' ? `${y}.${pad(m + 1)}` : `${y}`;
-    document.querySelectorAll('#rvSeg button').forEach(b => b.classList.toggle('on', b.dataset.rv === mode));
-    if (mode === 'month') return renderPlanner();
+    $('rvLabel').textContent = `${y}`;
     const dim = new Date(y, m + 1, 0).getDate();
     const start = mode === 'month' ? ds(y, m, 1) : `${y}-01-01`, end = mode === 'month' ? ds(y, m, dim) : `${y}-12-31`;
     const inP = d => d >= start && d <= end;
@@ -1753,13 +1753,15 @@
     $('rvBody').innerHTML = html;
   }
   // ---------- 월간 계획 ----------
-  const planKey = () => `${rv.y}-${pad(rv.m + 1)}`;
+  let pv = { y: rvT.y, m: rvT.m }, schView = 'plan';
+  const planKey = () => `${pv.y}-${pad(pv.m + 1)}`;
   const getPlan = k => data.plans[k] || (data.plans[k] = { goals: [], weeks: {}, memo: '' });
   function cleanPlan(k) { const p = data.plans[k]; if (p && !p.goals.length && !p.memo && !Object.values(p.weeks).some(Boolean)) delete data.plans[k]; }
   let planT = null;
   const planSave = () => { clearTimeout(planT); planT = setTimeout(() => { cleanPlan(planKey()); save(); }, 400); };
   function renderPlanner(focusId) {
-    const { y, m } = rv, k = planKey(), plan = data.plans[k] || { goals: [], weeks: {}, memo: '' };
+    $('plLabel').textContent = `${pv.y}.${pad(pv.m + 1)}`;
+    const { y, m } = pv, k = planKey(), plan = data.plans[k] || { goals: [], weeks: {}, memo: '' };
     const todos = data.monthTodos[k] || [], tp = parse(seoulToday()), curK = `${tp.y}-${pad(tp.m + 1)}`;
     const gD = plan.goals.filter(g => g.done).length, tD = todos.filter(t => t.done).length;
     const strip = MONTHS.map((n, i) => {
@@ -1790,7 +1792,7 @@
           ${evs.length ? `<div class="evs">${shown.map(e => `<span><i class="dot" style="background:${esc(e.c)}"></i>${esc(e.t)}</span>`).join('')}${evs.length > 6 ? `<span>+${evs.length - 6}</span>` : ''}</div>` : ''}</div>
       </div>`;
     }).join('');
-    $('rvBody').innerHTML = `<div class="pl-strip">${strip}</div>
+    $('planBody').innerHTML = `<div class="pl-strip">${strip}</div>
       <div class="pl-title"><h3>${MONTHS[m]}</h3>${tag}</div>
       <div class="pl-summary">목표 ${gD} / ${plan.goals.length} · 할 일 ${tD} / ${todos.length}</div>
       <div class="pl-grid">
@@ -1812,36 +1814,57 @@
     if (focusId) { const f = $(focusId); if (f) f.focus(); }
   }
   function planChanged(focusId) { cleanPlan(planKey()); save(); renderPlanner(focusId); renderMonthTodo(); }
-  $('rvBody').addEventListener('click', e => {
+  $('planBody').addEventListener('click', e => {
     const t = e.target, d = t.dataset;
     const pm = t.closest('[data-pmonth]');
-    if (pm) { const to = Number(pm.dataset.pmonth), dir = Math.sign(to - rv.m); rv.m = to; renderReview(true); slideIn($('rvBody').querySelector('.pl-grid'), dir * 20, 0, 300); return; }
+    if (pm) { const to = Number(pm.dataset.pmonth), dir = Math.sign(to - pv.m); pv.m = to; renderPlanner(); slideIn($('planBody').querySelector('.pl-grid'), dir * 20, 0, 300); return; }
     if (d.plgDel) { const p = getPlan(planKey()); p.goals = p.goals.filter(g => g.id !== d.plgDel); return planChanged(); }
     if (d.pltdDel) { const k = planKey(); data.monthTodos[k] = (data.monthTodos[k] || []).filter(x => x.id !== d.pltdDel); if (!data.monthTodos[k].length) delete data.monthTodos[k]; return planChanged(); }
   });
-  $('rvBody').addEventListener('change', e => {
+  $('planBody').addEventListener('change', e => {
     const d = e.target.dataset;
     if (d.plgCheck) { const g = getPlan(planKey()).goals.find(x => x.id === d.plgCheck); if (g) { g.done = e.target.checked; planChanged(); } }
     if (d.pltdCheck) { const it = (data.monthTodos[planKey()] || []).find(x => x.id === d.pltdCheck); if (it) { it.done = e.target.checked; planChanged(); } }
   });
-  $('rvBody').addEventListener('input', e => {
+  $('planBody').addEventListener('input', e => {
     const t = e.target, d = t.dataset, p = () => getPlan(planKey());
     if (d.plgText) { const g = p().goals.find(x => x.id === d.plgText); if (g) { g.text = t.value; planSave(); } }
     else if (d.plw) { p().weeks[d.plw] = t.value; planSave(); }
     else if (t.id === 'plMemo') { p().memo = t.value; planSave(); const sv = $('plSaved'); if (sv) sv.textContent = '저장됨'; }
   });
-  $('rvBody').addEventListener('keydown', e => {
+  $('planBody').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
     const t = e.target;
     if (t.id === 'plGoalAdd' && t.value.trim()) { e.preventDefault(); getPlan(planKey()).goals.push({ id: uid(), text: t.value.trim(), done: false }); return planChanged('plGoalAdd'); }
     if (t.id === 'plTodoAdd' && t.value.trim()) { e.preventDefault(); const k = planKey(); (data.monthTodos[k] = data.monthTodos[k] || []).push({ id: uid(), text: t.value.trim(), done: false }); return planChanged('plTodoAdd'); }
     if ((t.dataset.plgText || t.dataset.plw) && t.tagName === 'INPUT') { e.preventDefault(); t.blur(); }
   });
-  $('rvBody').addEventListener('focusout', e => { if (e.target.matches && e.target.matches('[data-plg-text], [data-plw], #plMemo')) { clearTimeout(planT); cleanPlan(planKey()); save(); } });
+  $('planBody').addEventListener('focusout', e => { if (e.target.matches && e.target.matches('[data-plg-text], [data-plw], #plMemo')) { clearTimeout(planT); cleanPlan(planKey()); save(); } });
 
-  $('rvSeg').addEventListener('click', e => { const b = e.target.closest('[data-rv]'); if (b && b.dataset.rv !== rv.mode) { rv.mode = b.dataset.rv; renderReview(true); slideIn($('rvBody'), 0, 8, 260); } });
+  // 글을 쓰는 중이면 다시 그리지 않아요 (다른 곳에서 데이터가 바뀌어도 커서가 튀지 않게)
+  function renderPlannerSafe() {
+    const a = document.activeElement;
+    if (a && $('planBody').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;
+    renderPlanner();
+  }
+  function setSchView(v) {
+    schView = v;
+    document.querySelectorAll('#schSeg button').forEach(b => b.classList.toggle('on', b.dataset.sv === v));
+    $('planBody').classList.toggle('hidden', v !== 'plan'); $('planNav').classList.toggle('hidden', v !== 'plan');
+    $('scheduleList').classList.toggle('hidden', v !== 'list'); $('schAdd').classList.toggle('hidden', v !== 'list');
+    if (v === 'plan') renderPlanner(); else renderSchedules();
+    slideIn(v === 'plan' ? $('planBody') : $('scheduleList'), 0, 8, 260);
+  }
+  $('schSeg').addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if (b && b.dataset.sv !== schView) setSchView(b.dataset.sv); });
+  function plMove(dir) {
+    pv.m += dir; if (pv.m < 0) { pv.m = 11; pv.y--; } if (pv.m > 11) { pv.m = 0; pv.y++; }
+    renderPlanner(); slideIn($('planBody'), dir * 24, 0, 320);
+  }
+  $('plPrev').onclick = () => plMove(-1);
+  $('plNext').onclick = () => plMove(1);
+
   function rvMove(dir) {
-    if (rv.mode === 'month') { rv.m += dir; if (rv.m < 0) { rv.m = 11; rv.y--; } if (rv.m > 11) { rv.m = 0; rv.y++; } } else rv.y += dir;
+    rv.y += dir;
     renderReview(true); slideIn($('rvBody'), dir * 24, 0, 320);
   }
   const HD_DEFAULT = '<span class="muted">날짜 위에 커서를 올리면 그날의 한 줄이 보여요</span>';
@@ -1859,7 +1882,7 @@
   $('rvPrev').onclick = () => rvMove(-1);
   $('rvNext').onclick = () => rvMove(1);
 
-  function renderAll() { renderCalendar(); renderSchedules(); renderCultures(); renderWatch(); renderJobs(); renderSites(); renderFiles(); renderAlert(); renderReview(); }
+  function renderAll() { renderCalendar(); renderSchedules(); renderCultures(); renderWatch(); renderJobs(); renderSites(); renderFiles(); renderAlert(); renderReview(); renderPlannerSafe(); }
 
   function undoableRemove(key, id, label, extra) {
     const arr = data[key], idx = arr.findIndex(x => x.id === id); if (idx < 0) return;
