@@ -220,9 +220,6 @@
                   display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; }
   .custom-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
   .custom-color.on { box-shadow: 0 0 0 2px var(--modal), 0 0 0 4px var(--ink); border-style: solid; }
-  .photo-pick { border: 1px dashed var(--dash); padding: 11px; text-align: center; font-size: 13px; cursor: pointer; display: block; color: var(--gray); }
-  .photo-pick:hover { border-color: var(--ink); color: var(--ink); }
-  .previews { display: flex; gap: 6px; flex-wrap: wrap; }
   .pv { position: relative; }
   .pv img { width: 72px; height: 72px; object-fit: cover; display: block; }
   .pv button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border: 0; background: rgba(0,0,0,.75); color: #fff; border-radius: 50%; font-size: 13px; line-height: 1; cursor: pointer; }
@@ -594,7 +591,7 @@
 
   <footer>
     <a href="widget.html" target="_blank" rel="noopener" style="font-size:11px;color:var(--gray);text-decoration:none;letter-spacing:.04em">위젯</a>
-    <button id="exportBtn">백업</button>
+    <button id="exportBtn">백업<span id="bkAge"></span></button>
     <label>복원<input type="file" id="importInput" accept=".json" class="hidden"></label>
   </footer>
 </div>
@@ -636,11 +633,6 @@
         <div><label class="f">함께 / 장소</label><input type="text" id="fWith"></div>
       </div>
       <div class="only-c hidden"><label class="f">감상</label><textarea id="fReview"></textarea></div>
-      <div class="only-c hidden">
-        <label class="f">사진</label>
-        <label class="photo-pick">사진 추가 (최대 4)<input type="file" id="fPhotos" accept="image/*" multiple class="hidden"></label>
-        <div class="previews" id="previews" style="margin-top:8px"></div>
-      </div>
       <div><label class="f">색상</label><div class="colors" id="recColors"></div></div>
       <button class="primary" type="submit" id="saveBtn">저장</button>
     </form>
@@ -698,6 +690,7 @@
 </div>
 <div class="lightbox hidden" id="lightbox"><img id="lightboxImg" alt=""></div>
 
+<script src="common.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -711,42 +704,9 @@
   const SPINES = ['#e8dcc4', '#c9d3d6', '#d8c3b5', '#b8c2ae', '#e2c9c0', '#c4c6d8', '#d9d2bd', '#a9b8b4', '#efe6d2', '#cdb9a5', '#bfcbd9', '#ddd0c8'];
   const MAX_PHOTOS = 4, MAX_LANES = 3;
 
-  const HOLIDAYS = {
-    '2025-01-01':'신정', '2025-01-27':'임시공휴일', '2025-01-28':'설날 연휴', '2025-01-29':'설날', '2025-01-30':'설날 연휴',
-    '2025-03-01':'삼일절', '2025-03-03':'대체공휴일 (삼일절)', '2025-05-05':'어린이날 · 부처님오신날', '2025-05-06':'대체공휴일 (어린이날·부처님오신날)',
-    '2025-06-03':'제21대 대통령선거', '2025-06-06':'현충일', '2025-08-15':'광복절', '2025-10-03':'개천절',
-    '2025-10-05':'추석 연휴', '2025-10-06':'추석', '2025-10-07':'추석 연휴', '2025-10-08':'대체공휴일 (추석)', '2025-10-09':'한글날', '2025-12-25':'크리스마스 (기독탄신일)',
-
-    '2026-01-01':'신정', '2026-02-16':'설날 연휴', '2026-02-17':'설날', '2026-02-18':'설날 연휴',
-    '2026-03-01':'삼일절', '2026-03-02':'대체공휴일 (삼일절)', '2026-05-01':'노동절', '2026-05-05':'어린이날',
-    '2026-05-24':'부처님오신날', '2026-05-25':'대체공휴일 (부처님오신날)', '2026-06-03':'제9회 전국동시지방선거', '2026-06-06':'현충일',
-    '2026-07-17':'제헌절', '2026-08-15':'광복절', '2026-08-17':'대체공휴일 (광복절)',
-    '2026-09-24':'추석 연휴', '2026-09-25':'추석', '2026-09-26':'추석 연휴',
-    '2026-10-03':'개천절', '2026-10-05':'대체공휴일 (개천절)', '2026-10-09':'한글날', '2026-12-25':'크리스마스 (기독탄신일)',
-
-    '2027-01-01':'신정', '2027-02-06':'설날 연휴', '2027-02-07':'설날', '2027-02-08':'설날 연휴', '2027-02-09':'대체공휴일 (설날)',
-    '2027-03-01':'삼일절', '2027-05-01':'노동절', '2027-05-03':'대체공휴일 (노동절)', '2027-05-05':'어린이날', '2027-05-13':'부처님오신날',
-    '2027-06-06':'현충일', '2027-07-17':'제헌절', '2027-07-19':'대체공휴일 (제헌절)', '2027-08-15':'광복절', '2027-08-16':'대체공휴일 (광복절)',
-    '2027-09-14':'추석 연휴', '2027-09-15':'추석', '2027-09-16':'추석 연휴',
-    '2027-10-03':'개천절', '2027-10-04':'대체공휴일 (개천절)', '2027-10-09':'한글날', '2027-10-11':'대체공휴일 (한글날)',
-    '2027-12-25':'크리스마스 (기독탄신일)', '2027-12-27':'대체공휴일 (크리스마스)'
-  };
 
   // ---------- 날짜 (대한민국 기준) ----------
-  function seoulToday() {
-    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-    const g = t => p.find(x => x.type === t).value;
-    return `${g('year')}-${g('month')}-${g('day')}`;
-  }
   let TODAY = seoulToday();
-  const pad = n => String(n).padStart(2, '0');
-  const ds = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
-  const parse = s => { const [y, m, d] = s.split('-').map(Number); return { y, m: m - 1, d, w: new Date(y, m - 1, d).getDay() }; };
-  const dayNum = s => { const p = parse(s); return Date.UTC(p.y, p.m, p.d) / 86400000; };
-  const short = s => { const p = parse(s); return `${p.m + 1}.${p.d}`; };
-  const shiftDate = (d, n) => { const p = parse(d), x = new Date(p.y, p.m, p.d + n); return ds(x.getFullYear(), x.getMonth(), x.getDate()); };
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const fmtSize = b => b < 1024 ? b + 'B' : b < 1048576 ? (b / 1024).toFixed(0) + 'KB' : (b / 1048576).toFixed(1) + 'MB';
   const safeUrl = u => { if (!u) return ''; const v = u.trim(); return /^https?:\/\//i.test(v) ? v : 'https://' + v; };
   const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
@@ -824,20 +784,6 @@
   const LS_KEY = 'my-record-book-v2';
   let data = { schedules: [], cultures: [], jobs: [], files: [], days: {}, watch: [], sites: [], monthTodos: {}, plans: {} };
   const blobs = new Map(), urls = new Map();
-  let dbp = null;
-  function openDB() {
-    if (!dbp) dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('my-record-book', 2);
-      r.onupgradeneeded = () => {
-        const db = r.result;
-        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
-        if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
-      };
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-    return dbp;
-  }
   function tx(store, mode, fn) {
     return openDB().then(db => new Promise((res, rej) => {
       const t = db.transaction(store, mode); const out = fn(t.objectStore(store));
@@ -918,36 +864,6 @@
   let view = { y: t0.y, m: t0.m };
 
   // ---------- 반복 일정 ----------
-  function occursOn(s, date) {
-    if (!s.repeat) return s.date <= date && s.end >= date;
-    if (date < s.date) return false;
-    if (s.repeat.until && date > s.repeat.until) return false;
-    if ((s.skip || []).includes(date)) return false;
-    const p = parse(date);
-    switch (s.repeat.freq) {
-      case 'daily': return true;
-      case 'weekly': return s.repeat.days.includes(p.w);
-      case 'biweekly': {
-        const wk = x => Math.floor((dayNum(x) - parse(x).w) / 7);
-        return s.repeat.days.includes(p.w) && (wk(date) - wk(s.date)) % 2 === 0;
-      }
-      case 'monthly': return p.d === parse(s.date).d;
-    }
-    return false;
-  }
-  function nextOccurrence(s, from) {
-    let d = from > s.date ? from : s.date;
-    for (let i = 0; i < 800; i++) {
-      if (s.repeat.until && d > s.repeat.until) return null;
-      if (occursOn(s, d)) return d;
-      d = shiftDate(d, 1);
-    }
-    return null;
-  }
-  function occursIn(s, start, end) {
-    if (!s.repeat) return s.date <= end && s.end >= start;
-    const n = nextOccurrence(s, start); return !!n && n <= end;
-  }
   function repeatText(s) {
     const r = s.repeat; if (!r) return '';
     const days = (r.days || []).map(d => KWD[d]).join('·');
@@ -1173,7 +1089,7 @@
   document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
 
   // ---------- 날짜 창 ----------
-  let modalDate = TODAY, formType = 'todo', pendingPhotos = [];
+  let modalDate = TODAY, formType = 'todo';
   function genres() {
     const set = new Set(BASE_GENRES);
     data.cultures.forEach(c => c.type && set.add(c.type));
@@ -1255,11 +1171,11 @@
   }
   function refreshModal() { if (!$('overlay').classList.contains('hidden')) renderModalHead(); }
   function openModal(date, type, origin) {
-    modalDate = date; pendingPhotos = [];
+    modalDate = date;
     $('recForm').reset(); resetEdit();
     $('fDate').value = date; $('fEnd').value = date;
     fillGenreSelect(BASE_GENRES[0]);
-    renderPreviews(); setType(type || 'todo'); renderModalHead();
+    setType(type || 'todo'); renderModalHead();
     showOverlay('overlay', origin);
   }
   $('seg').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (b) setType(b.dataset.type); });
@@ -1315,30 +1231,6 @@
     diaryT = setTimeout(() => { cleanDay(modalDate); save(); renderCalendar(); const s = $('diarySaved'); if (s) s.textContent = '저장됨'; }, 500);
   });
 
-  // ---------- 사진 ----------
-  function compress(file, max = 1200, q = 0.8) {
-    return new Promise((res, rej) => {
-      const url = URL.createObjectURL(file), img = new Image();
-      img.onload = () => {
-        const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q));
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); rej(); };
-      img.src = url;
-    });
-  }
-  function renderPreviews() {
-    $('previews').innerHTML = pendingPhotos.map((p, i) => `<div class="pv"><img src="${p}" alt=""><button type="button" data-rm="${i}" aria-label="빼기">×</button></div>`).join('');
-  }
-  $('fPhotos').addEventListener('change', async e => {
-    const files = [...e.target.files].slice(0, MAX_PHOTOS - pendingPhotos.length);
-    if (e.target.files.length > files.length) toast(`사진은 ${MAX_PHOTOS}장까지`);
-    $('saveBtn').disabled = true;
-    for (const f of files) { try { pendingPhotos.push(await compress(f)); } catch (err) { toast('불러올 수 없는 사진: ' + f.name); } }
-    $('saveBtn').disabled = false; renderPreviews(); e.target.value = '';
-  });
 
   $('recForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -1362,10 +1254,9 @@
       let type = $('fType').value;
       if (type === '__custom') type = $('fCustomGenre').value.trim() || '기타';
       data.cultures.push({ id: uid(), date, type, title, rating: Number($('fRating').value),
-        with: $('fWith').value.trim(), review: $('fReview').value.trim(), photos: pendingPhotos.slice(), color: recColor.get() });
+        with: $('fWith').value.trim(), review: $('fReview').value.trim(), color: recColor.get() });
     }
     save();
-    pendingPhotos = [];
     const p = parse(date); view = { y: p.y, m: p.m };
     closeOverlay('overlay');
     renderAll();
@@ -1402,7 +1293,6 @@
         <div class="title">${dot}<span class="badge">${esc(r.type)}</span>${esc(r.title)}</div>
         <div class="meta">${stars(r.rating)}${r.with ? ' · ' + esc(r.with) : ''}</div>
         ${r.review ? `<div class="memo">${esc(r.review)}</div>` : ''}
-        ${r.photos && r.photos.length ? `<div class="thumbs">${r.photos.map(p => `<img src="${p}" data-photo alt="">`).join('')}</div>` : ''}
       </div>
       <button class="del" data-del-c="${r.id}" aria-label="삭제">×</button></div>`;
   }
@@ -1460,13 +1350,10 @@
   $('genreFilter').addEventListener('change', e => { cFilter = e.target.value; renderCultures(); });
   $('viewSeg').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { cView = b.dataset.view; renderCultures(); } });
 
-  let bkPending = [], bkColor = null, bkId = null;
-  function renderBkPreviews() {
-    $('bkPreviews').innerHTML = bkPending.map((p, i) => `<div class="pv"><img src="${p}" data-photo alt=""><button type="button" data-bkrm="${i}" aria-label="빼기">×</button></div>`).join('');
-  }
+  let bkColor = null, bkId = null;
   function openBook(id, origin) {
     const c = data.cultures.find(x => x.id === id); if (!c) return;
-    bkId = id; bkPending = c.photos.slice();
+    bkId = id;
     const p = parse(c.date);
     $('bkMeta').textContent = `${c.type} · ${p.y}.${p.m + 1}.${p.d}`;
     $('bkTitle').textContent = c.title;
@@ -1482,29 +1369,19 @@
         <div><label class="f">함께 / 장소</label><input type="text" id="bkWith" value="${esc(c.with || '')}"></div>
       </div>
       <div><label class="f">감상</label><textarea id="bkReview">${esc(c.review || '')}</textarea></div>
-      <div><label class="f">사진</label><label class="photo-pick">사진 추가 (최대 4)<input type="file" id="bkPhotos" accept="image/*" multiple class="hidden"></label>
-        <div class="previews" id="bkPreviews" style="margin-top:8px"></div></div>
       <div><label class="f">색상</label><div class="colors" id="bkColors"></div></div>
       <div style="display:grid;grid-template-columns:auto 1fr;gap:8px;margin-top:4px">
         <button type="button" class="btn ghost" data-bkdel="${c.id}">삭제</button><button type="submit" class="primary" style="margin:0" id="bkSave">저장</button></div>
     </form>`;
     bkColor = colorPicker($('bkColors'), c.color);
-    renderBkPreviews();
     $('bkType').onchange = e => { const cu = e.target.value === '__custom'; $('bkCustomWrap').classList.toggle('hidden', !cu); if (cu) $('bkCustom').focus(); };
-    $('bkPhotos').onchange = async e => {
-      const files = [...e.target.files].slice(0, MAX_PHOTOS - bkPending.length);
-      if (e.target.files.length > files.length) toast(`사진은 ${MAX_PHOTOS}장까지`);
-      $('bkSave').disabled = true;
-      for (const f of files) { try { bkPending.push(await compress(f)); } catch (err) { toast('불러올 수 없는 사진: ' + f.name); } }
-      $('bkSave').disabled = false; renderBkPreviews(); e.target.value = '';
-    };
     $('bkForm').onsubmit = e => {
       e.preventDefault();
       const x = data.cultures.find(y => y.id === bkId); if (!x) return;
       const title = $('bkTitleIn').value.trim(); if (!title) return;
       let type = $('bkType').value; if (type === '__custom') type = $('bkCustom').value.trim() || '기타';
       Object.assign(x, { date: $('bkDate').value || x.date, type, title, rating: Number($('bkRating').value), with: $('bkWith').value.trim(),
-        review: $('bkReview').value.trim(), photos: bkPending.slice(), color: bkColor.get() });
+        review: $('bkReview').value.trim(), color: bkColor.get() });
       save(); closeOverlay('bookOverlay'); renderAll(); toast('수정됨');
     };
     showOverlay('bookOverlay', origin);
@@ -1818,17 +1695,13 @@
     $('plLabel').textContent = `${pv.y}.${pad(pv.m + 1)}`;
     const { y, m } = pv, k = planKey(), plan = data.plans[k] || { goals: [], weeks: {}, memo: '' };
     const todos = data.monthTodos[k] || [], tp = parse(seoulToday()), curK = `${tp.y}-${pad(tp.m + 1)}`;
-    const gD = plan.goals.filter(g => g.done).length, tD = todos.filter(t => t.done).length;
+    const tD = todos.filter(t => t.done).length;
     const strip = MONTHS.map((n, i) => {
-      const kk = `${y}-${pad(i + 1)}`, pl = data.plans[kk], gs = pl ? pl.goals : [], dn = gs.filter(g => g.done).length;
-      return `<button type="button" data-pmonth="${i}" class="${i === m ? 'on' : ''} ${kk === curK ? 'now' : ''} ${kk < curK ? 'past' : ''}" title="${n}${gs.length ? ` · 목표 ${dn}/${gs.length}` : ''}">
+      const kk = `${y}-${pad(i + 1)}`, gs = data.monthTodos[kk] || [], dn = gs.filter(g => g.done).length;
+      return `<button type="button" data-pmonth="${i}" class="${i === m ? 'on' : ''} ${kk === curK ? 'now' : ''} ${kk < curK ? 'past' : ''}" title="${n}${gs.length ? ` · 할 일 ${dn}/${gs.length}` : ''}">
         <span>${n.slice(0, 3).toUpperCase()}</span><span class="meter">${gs.length ? `<i style="width:${dn / gs.length * 100}%"></i>` : ''}</span></button>`;
     }).join('');
     const tag = k === curK ? '<span class="pl-tag now">이번 달</span>' : k < curK ? '<span class="pl-tag">지난 달</span>' : '<span class="pl-tag">계획</span>';
-    const goalRows = plan.goals.map(g => `<div class="todo-item pl-row ${g.done ? 'done' : ''}">
-        <input type="checkbox" data-plg-check="${g.id}" ${g.done ? 'checked' : ''} aria-label="달성">
-        <input type="text" data-plg-text="${g.id}" value="${esc(g.text)}" maxlength="80">
-        <button type="button" class="tbtn x" data-plg-del="${g.id}" aria-label="삭제">×</button></div>`).join('');
     const todoRows = [...todos.filter(t => !t.done), ...todos.filter(t => t.done)].map(t => `<div class="todo-item pl-row ${t.done ? 'done' : ''}">
         <input type="checkbox" data-pltd-check="${t.id}" ${t.done ? 'checked' : ''} aria-label="완료"><span class="tx">${esc(t.text)}</span>
         <button type="button" class="tbtn x" data-pltd-del="${t.id}" aria-label="삭제">×</button></div>`).join('');
@@ -1849,21 +1722,16 @@
     }).join('');
     $('planBody').innerHTML = `<div class="pl-strip">${strip}</div>
       <div class="pl-title"><h3>${MONTHS[m]}</h3>${tag}</div>
-      <div class="pl-summary">목표 ${gD} / ${plan.goals.length} · 할 일 ${tD} / ${todos.length}</div>
+      <div class="pl-summary">할 일 ${tD} / ${todos.length}</div>
       <div class="pl-grid">
         <div class="pl-col">
-          <div class="section-label"><span>Goals · 목표</span><span>${plan.goals.length ? gD + ' / ' + plan.goals.length : ''}</span></div>
-          ${goalRows}
-          <div class="todo-item pl-row"><span class="plus">+</span><input type="text" id="plGoalAdd" placeholder="목표 추가" maxlength="80"></div>
-          <div class="section-label" style="margin-top:34px"><span>To do · 할 일</span><span>${todos.length ? tD + ' / ' + todos.length : ''}</span></div>
+          <div class="section-label"><span>To do · 할 일</span><span>${todos.length ? tD + ' / ' + todos.length : ''}</span></div>
           ${todoRows}
           <div class="todo-item pl-row"><span class="plus">+</span><input type="text" id="plTodoAdd" placeholder="할 일 추가" maxlength="80"></div>
         </div>
         <div class="pl-col">
           <div class="section-label"><span>Weeks · 주간</span><span></span></div>
           ${weekRows}
-          <div class="section-label" style="margin-top:34px"><span>Memo</span><span id="plSaved"></span></div>
-          <textarea class="pl-memo" id="plMemo" placeholder="이달의 메모">${esc(plan.memo || '')}</textarea>
         </div>
       </div>`;
     if (focusId) { const f = $(focusId); if (f) f.focus(); }
@@ -1873,28 +1741,23 @@
     const t = e.target, d = t.dataset;
     const pm = t.closest('[data-pmonth]');
     if (pm) { const to = Number(pm.dataset.pmonth), dir = Math.sign(to - pv.m); pv.m = to; renderPlanner(); slideIn($('planBody').querySelector('.pl-grid'), dir * 20, 0, 300); return; }
-    if (d.plgDel) { const p = getPlan(planKey()); p.goals = p.goals.filter(g => g.id !== d.plgDel); return planChanged(); }
     if (d.pltdDel) { const k = planKey(); data.monthTodos[k] = (data.monthTodos[k] || []).filter(x => x.id !== d.pltdDel); if (!data.monthTodos[k].length) delete data.monthTodos[k]; return planChanged(); }
   });
   $('planBody').addEventListener('change', e => {
     const d = e.target.dataset;
-    if (d.plgCheck) { const g = getPlan(planKey()).goals.find(x => x.id === d.plgCheck); if (g) { g.done = e.target.checked; planChanged(); } }
     if (d.pltdCheck) { const it = (data.monthTodos[planKey()] || []).find(x => x.id === d.pltdCheck); if (it) { it.done = e.target.checked; planChanged(); } }
   });
   $('planBody').addEventListener('input', e => {
     const t = e.target, d = t.dataset, p = () => getPlan(planKey());
-    if (d.plgText) { const g = p().goals.find(x => x.id === d.plgText); if (g) { g.text = t.value; planSave(); } }
-    else if (d.plw) { p().weeks[d.plw] = t.value; planSave(); }
-    else if (t.id === 'plMemo') { p().memo = t.value; planSave(); const sv = $('plSaved'); if (sv) sv.textContent = '저장됨'; }
+    if (d.plw) { p().weeks[d.plw] = t.value; planSave(); }
   });
   $('planBody').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
     const t = e.target;
-    if (t.id === 'plGoalAdd' && t.value.trim()) { e.preventDefault(); getPlan(planKey()).goals.push({ id: uid(), text: t.value.trim(), done: false }); return planChanged('plGoalAdd'); }
     if (t.id === 'plTodoAdd' && t.value.trim()) { e.preventDefault(); const k = planKey(); (data.monthTodos[k] = data.monthTodos[k] || []).push({ id: uid(), text: t.value.trim(), done: false }); return planChanged('plTodoAdd'); }
-    if ((t.dataset.plgText || t.dataset.plw) && t.tagName === 'INPUT') { e.preventDefault(); t.blur(); }
+    if (t.dataset.plw && t.tagName === 'INPUT') { e.preventDefault(); t.blur(); }
   });
-  $('planBody').addEventListener('focusout', e => { if (e.target.matches && e.target.matches('[data-plg-text], [data-plw], #plMemo')) { clearTimeout(planT); cleanPlan(planKey()); save(); } });
+  $('planBody').addEventListener('focusout', e => { if (e.target.matches && e.target.matches('[data-plw]')) { clearTimeout(planT); cleanPlan(planKey()); save(); } });
 
   // 글을 쓰는 중이면 다시 그리지 않아요 (다른 곳에서 데이터가 바뀌어도 커서가 튀지 않게)
   function renderPlannerSafe() {
@@ -1954,7 +1817,7 @@
   $('rvPrev').onclick = () => rvMove(-1);
   $('rvNext').onclick = () => rvMove(1);
 
-  function renderAll() { renderCalendar(); renderSchedules(); renderCultures(); renderWatch(); renderJobs(); renderSites(); renderFiles(); renderAlert(); renderReview(); renderPlannerSafe(); }
+  function renderAll() { renderCalendar(); renderSchedules(); renderCultures(); renderWatch(); renderJobs(); renderSites(); renderFiles(); renderAlert(); renderReview(); renderPlannerSafe(); renderBackupAge(); }
 
   function undoableRemove(key, id, label, extra) {
     const arr = data[key], idx = arr.findIndex(x => x.id === id); if (idx < 0) return;
@@ -1975,7 +1838,6 @@
     const ov = t.closest('[data-close]'); if (ov) return closeOverlay(ov.dataset.close);
     if (t.classList.contains('overlay') && t.id !== 'askOverlay') return closeOverlay(t.id);
     const bk = t.closest('[data-book]'); if (bk) return openBook(bk.dataset.book, bk);
-    if (d.rm !== undefined) { pendingPhotos.splice(Number(d.rm), 1); return renderPreviews(); }
     if (t.hasAttribute('data-photo')) { $('lightboxImg').src = t.src; $('lightbox').classList.remove('hidden'); if (!REDUCE) $('lightboxImg').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: SPRING.duration, easing: SPRING.easing }); return; }
     if (t.closest('#lightbox')) return $('lightbox').classList.add('hidden');
     if (d.ffilter) { fFilter = d.ffilter; return renderFiles(); }
@@ -2006,7 +1868,6 @@
     }
     if (d.delS) { const x = data.schedules.find(i => i.id === d.delS); return undoableRemove('schedules', x.id, x.title); }
     if (d.delC) { const x = data.cultures.find(i => i.id === d.delC); return undoableRemove('cultures', x.id, x.title); }
-    if (d.bkrm !== undefined) { bkPending.splice(Number(d.bkrm), 1); return renderBkPreviews(); }
     if (d.wdel) { const w = data.watch.find(x => x.id === d.wdel); return undoableRemove('watch', w.id, w.title); }
     if (d.wrec) {
       const w = data.watch.find(x => x.id === d.wrec);
@@ -2095,6 +1956,15 @@
   });
 
   // ---------- 백업 ----------
+  // 마지막 백업이 7일 넘게 지나면 아래 '백업' 옆에 빨간 글씨로 알려요
+  function renderBackupAge() {
+    const has = data.schedules.length || data.cultures.length || data.jobs.length || Object.keys(data.days).length || Object.keys(data.plans || {}).length;
+    let last = null; try { last = localStorage.getItem('lastBackup'); } catch (e) {}
+    const el = $('bkAge'); if (!el) return;
+    const days = last ? dayNum(seoulToday()) - dayNum(last) : null;
+    el.textContent = !has ? '' : last === null ? ' · 아직 안 함' : days >= 7 ? ` · ${days}일 전` : '';
+    el.style.color = 'var(--red)';
+  }
   const toDataURL = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
   $('exportBtn').onclick = async () => {
     const files = {};
@@ -2102,6 +1972,8 @@
     const blob = new Blob([JSON.stringify({ version: 4, data, files })], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `record-backup-${seoulToday()}.json`; a.click();
+    try { localStorage.setItem('lastBackup', seoulToday()); } catch (e) {}
+    renderBackupAge();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   $('importInput').addEventListener('change', e => {
